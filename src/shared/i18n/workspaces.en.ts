@@ -1,0 +1,41 @@
+/** Recent tabs per connection and named workspaces ("saved tab sets"). */
+const workspacesEn = {
+	menu: 'Workspaces',
+	save: 'Save workspace …',
+	manage: 'Manage workspaces …',
+	none: 'No saved workspaces yet',
+	saveTitle: 'Save workspace',
+	name: 'Name',
+	namePlaceholder: 'e.g. Release check',
+	contents: 'no tabs | {n} tab | {n} tabs',
+	withSplit: 'with split view',
+	replaces: 'Replaces the saved workspace of the same name.',
+	saveAction: 'Save',
+	cancel: 'Cancel',
+	close: 'Close',
+	saved: 'Workspace “{name}” saved',
+	restored: 'Workspace “{name}” opened',
+	skipped: 'Skipped, no longer there: {list}',
+	keptHeld: 'Tabs with an open transaction stay open.',
+	more: '+{n}',
+	/** Names for skipped tabs that carry none. */
+	missing: {
+		connection: 'tab of a deleted connection',
+		console: 'console',
+		file: 'file',
+		virtual: 'virtual view',
+		board: 'view',
+		table: 'table',
+	},
+	manageTitle: 'Workspaces',
+	open: 'Open',
+	rename: 'Rename',
+	delete: 'Delete',
+	deleteTitle: 'Delete “{name}”?',
+	deleteMessage: 'Only the saved workspace is removed. Consoles and tables stay.',
+	updated: 'saved {date}',
+	recentRestored: '{n} tab of “{name}” reopened | {n} tabs of “{name}” reopened',
+	nameTaken: 'A workspace of this name exists already',
+};
+
+export default workspacesEn;

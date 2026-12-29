@@ -1,0 +1,61 @@
+import type paletteEn from './palette.en';
+
+/** Texte der Befehlspalette (⌘K). */
+const paletteDe: typeof paletteEn = {
+	open: 'Suchen und Befehle',
+	placeholder: 'Connections, Tabellen, Views, Aktionen suchen …',
+	placeholderActions: 'Aktionen suchen …',
+	empty: 'Nichts gefunden',
+	more: '{n} weiterer Treffer, weitertippen grenzt ein | {n} weitere Treffer, weitertippen grenzt ein',
+	groups: {
+		recent: 'Zuletzt',
+		connections: 'Connections',
+		tables: 'Tabellen',
+		views: 'Views',
+		queries: 'Konsolen und Dateien',
+		querybook: 'Snippets',
+		settings: 'Einstellungen',
+		actions: 'Aktionen',
+	},
+	kinds: {
+		table: 'Tabelle',
+		view: 'View',
+		collection: 'Collection',
+		queue: 'Queue',
+		exchange: 'Exchange',
+		topic: 'Topic',
+		group: 'Consumer Group',
+		bucket: 'Bucket',
+		keyGroup: 'Key-Gruppe',
+		index: 'Index',
+		alias: 'Alias oder Data Stream',
+		board: 'View',
+		virtual: 'Virtuelle View',
+		console: 'Konsole',
+		file: 'Datei',
+	},
+	actions: {
+		newConsole: 'Neue Konsole auf {name}',
+		connect: 'Verbinden mit {name}',
+		disconnect: '{name} trennen',
+		disconnectAll: 'Alle trennen',
+		newConnection: 'Neue Connection',
+		importConnections: 'Connections importieren',
+		newBoard: 'Neue View',
+		settings: 'Einstellungen',
+		openCopilot: 'Copilot öffnen',
+		closeCopilot: 'Copilot schließen',
+		theme: 'Theme wechseln',
+		themeTo: 'zu {theme}',
+		logs: 'Logs anzeigen',
+	},
+	hints: {
+		navigate: 'auswählen',
+		open: 'öffnen',
+		side: 'daneben öffnen',
+		actions: 'nur Aktionen',
+		close: 'schließen',
+	},
+};
+
+export default paletteDe;

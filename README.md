@@ -1,0 +1,116 @@
+<div align="center">
+  <img src="assets/icon.png" alt="tystie logo" width="96" height="96" />
+  <h1>tystie</h1>
+  <p>
+    <strong>Databases, queues, search and object storage in one desktop app.</strong>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/status-in%20development-F14748" alt="Status: in development" />
+    <img src="https://img.shields.io/badge/version-0.1.0-12151A" alt="Version 0.1.0" />
+    <img src="https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white" alt="Electron 45" />
+    <img src="https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white" alt="Vue 3" />
+    <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript 6" />
+  </p>
+  <p>
+    <a href="#supported-platforms">Platforms</a> ·
+    <a href="#highlights">Highlights</a> ·
+    <a href="#accounts--security">Accounts &amp; Security</a> ·
+    <a href="#building-from-source">Build from Source</a>
+  </p>
+</div>
+
+> [!NOTE]
+> tystie is in active development. Features, the storage format and the UI can still change between
+> versions, and there are no signed releases yet.
+
+<!-- Screenshot: add docs/screenshot.png and uncomment
+<p align="center">
+  <img src="docs/screenshot.png" alt="tystie with the explorer, a SQL console and the results grid" width="100%" />
+</p>
+-->
+
+## Supported Platforms
+
+50 platforms in nine groups. Compatible products (TimescaleDB, Neon, TiDB, Valkey, ScyllaDB …) use the
+driver of the database they build on and get its features.
+
+| Group                       | Platforms                                                                                                                                                    | Capabilities                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Relational**              | PostgreSQL, TimescaleDB, YugabyteDB, AlloyDB, Neon, Supabase, MySQL, TiDB, PlanetScale, SingleStore, SQL Server, Oracle, SQLite, Turso / libSQL, CockroachDB | SQL console, inline editing with change preview, FK navigation, ER diagrams, execution plans, table designer, sessions and performance |
+| **Analytics**               | DuckDB, ClickHouse, Snowflake, BigQuery, Databricks SQL, Redshift, Greenplum                                                                                 | SQL console, schema browser, result export, charts                                                                                     |
+| **Document**                | MongoDB, Amazon DocumentDB, Couchbase, Azure Cosmos DB, Google Cloud Firestore                                                                               | Shell-style console (mongosh, Cosmos SQL, Firestore queries), document tree and editor                                                 |
+| **Graph**                   | Neo4j, Memgraph                                                                                                                                              | Cypher console with graph and JSON views, label browser                                                                                |
+| **Key-value & wide column** | Redis, Valkey, Dragonfly, DynamoDB, Cassandra, ScyllaDB                                                                                                      | Key browser with value decoder and TTLs, command console, CQL and PartiQL                                                              |
+| **Queues & streaming**      | BullMQ, RabbitMQ, Apache Kafka, NATS, Amazon SQS, Google Cloud Pub/Sub, Azure Service Bus                                                                    | Dashboards, message browser, publishing, jobs, consumer groups, streams                                                                |
+| **Search**                  | OpenSearch, Elasticsearch                                                                                                                                    | Query DSL console, cluster overview, indexes                                                                                           |
+| **Time series**             | InfluxDB, Prometheus                                                                                                                                         | Flux, InfluxQL, SQL and PromQL with a time range bar and charts                                                                        |
+| **Object storage**          | Amazon S3, MinIO, Google Cloud Storage, Azure Blob Storage                                                                                                   | Bucket and prefix browser, object preview, upload and download                                                                         |
+
+## Highlights
+
+- **Cloud without detours:** Google Cloud SQL (IAM, Data API, private instances through a Cloud SQL Proxy in GKE), AWS RDS and Aurora (IAM tokens) and Microsoft Azure (Entra ID). Instances can be discovered straight from your cloud accounts.
+- **SSH tunnels** with password, key file or SSH agent, with host keys checked against `known_hosts`.
+- **Import connections** from DataGrip and other JetBrains IDEs, DBeaver, pgAdmin, a list of URLs or a tystie export, also by drag and drop.
+- **Safe writes:** production connections ask before writing statements, `UPDATE` and `DELETE` without `WHERE` need confirmation, and dropping a table on production means typing its name.
+- **Copilot (optional):** an AI assistant for Anthropic, OpenAI, OpenRouter, Gemini or a custom endpoint, with your own API key. It only reads and never writes to a database.
+- **Views:** dashboards of charts and numbers from read-only queries, across connections, with variables and auto refresh.
+- **Backup and restore** for PostgreSQL, MySQL / MariaDB and MongoDB with their own dump tools.
+- **Everyday tools:** schema compare, snippets, workspaces, data import from CSV, JSON and Excel, export to CSV, TSV, JSON, Excel, SQL, Markdown and XML, and a command palette (`⌘K`).
+- **English and German** UI.
+
+## Accounts & Security
+
+You can create several local accounts on one device, for example one for work and one for side projects.
+Each account has its own master password and its own encrypted vault with connections, passwords, views
+and snippets. You choose the account when unlocking and can add more from there.
+
+Nothing leaves your machine except the connections themselves, cloud sign-ins and, if you turn it on,
+the Copilot.
+
+- The master password goes through scrypt (128 MiB) to a key that unwraps a random vault key. All data is encrypted with AES-256-GCM.
+- The master password is never stored. The vault key only exists in memory while the vault is unlocked.
+- Unlock with Touch ID, set up per account (the key is kept in the macOS keychain). Lock automatically when idle or on sleep.
+- Deleting an account moves its vault to the trash. It can only be opened again with that master password.
+- Hardened Electron fuses, a sandboxed renderer, and database access only in the main process.
+
+## Building from Source
+
+Requirements:
+
+- Node.js (current LTS) and npm
+- For cloud connections, depending on the provider: `gcloud`, AWS credentials or an Azure login, and `kubectl` for private Cloud SQL instances
+
+```sh
+npm install         # also prepares the Couchbase addon for Electron
+npm start           # development mode with hot reload
+npm run typecheck   # vue-tsc
+npm run lint        # ESLint
+npm run make        # installers: dmg and zip (macOS), Squirrel (Windows), deb and rpm (Linux)
+```
+
+### Test databases
+
+[`dev/databases`](dev/databases/README.md) has a Docker Compose setup with sample data for every
+engine that runs locally:
+
+```sh
+cd dev/databases
+./db.sh up postgres redis   # start individual engines
+./db.sh up all              # start all lightweight engines
+./db.sh down                # stop everything
+```
+
+Then import `dev/databases/tystie-connections.json` in tystie, and all test connections are ready.
+
+### Project layout
+
+```
+src/main/        Main process: drivers, cloud and SSH, encrypted storage, Copilot
+src/preload/     window.api via contextBridge
+src/renderer/    Vue UI
+src/shared/      IPC types, platform registry, i18n (en, de)
+dev/databases/   Docker setup with test data
+```
+
+New platforms are added in `src/shared/platforms/` (registry) and `src/main/drivers/` (driver). New
+languages go in `src/shared/i18n/`, typed against `en.ts`.

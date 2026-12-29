@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">tystie app icon</title><desc id="desc">Geometric black guillemot, with a white wing patch and red mouth and feet.</desc>
+<g transform="translate(-1 0) scale(.93)"><g id="tystie-mark">
+  <!-- Tail and upright silhouette -->
+  <path fill="#3A424C" d="M37 73 18 105 47 96 54 69Z"/>
+  <path fill="#424A55" d="M45 67 59 51 60 33 67 20 82 12 96 15 106 26 110 38 104 50 93 57 94 66 103 80 105 95 94 111 77 118 56 114 40 104 33 89Z"/>
+  <!-- Back and upper head -->
+  <path fill="#666F7C" d="M45 67 59 51 60 33 67 20 82 12 96 15 106 26 81 30 72 49 70 66 54 78Z"/>
+  <path fill="#88919B" d="M67 20 82 12 96 15 88 22 74 25 60 33Z"/>
+  <path fill="#4F5965" d="M81 30 106 26 110 38 104 50 93 57 72 49Z"/>
+  <!-- Breast and folded wing: signature white wing patch -->
+  <path fill="#303A46" d="M72 49 93 57 94 66 103 80 105 95 94 111 77 118 65 96 70 66Z"/>
+  <path fill="#515D69" d="M45 67 70 66 65 96 56 114 40 104 33 89Z"/>
+  <path fill="#F3F4F3" d="M45 73 63 67 61 85 48 101 39 94Z"/>
+  <path fill="#BFC8CF" d="M61 85 48 101 39 94 51 87Z"/>
+  <path fill="#414C58" d="M65 96 77 118 56 114 48 101Z"/>
+  <!-- Sharp beak and red mouth -->
+  <path fill="#303A46" d="M104 31 126 39 111 43 104 40Z"/>
+  <path fill="#F14748" d="M104 40 111 43 123 53 102 49 96 45Z"/>
+  <path fill="#242D37" d="M102 49 123 53 105 55 94 52Z"/>
+  <!-- Quiet expression -->
+  <circle cx="95.5" cy="31.5" r="3.7" fill="#141820"/>
+  <circle cx="94.3" cy="30.3" r="1.1" fill="#DCE5EC"/>
+  <!-- Red webbed feet -->
+  <path fill="#AC2F37" d="M77 112 90 114 100 123 82 124 74 119Z"/>
+  <path fill="#F14748" d="M54 109 64 113 68 118 82 123 64 128 53 122Z"/>
+  <path fill="#FF6660" d="M53 122 68 118 82 123 64 128Z"/>
+</g></g>
+</svg>

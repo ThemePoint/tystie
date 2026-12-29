@@ -1,0 +1,29 @@
+/*
+ * Series colours of the Views (boards). Eight categorical hues in a fixed order, validated with the
+ * dataviz palette check against the app's surfaces (light #ffffff, dark #1e1e21): CVD separation of
+ * neighbours ≥ 10, normal-vision ≥ 20, all inside the lightness band. In light mode orange, aqua,
+ * yellow and magenta are below 3:1 against white, so every chart has a legend and a table view.
+ * Dark mode has its own steps of the same hues, not a flip.
+ */
+:root {
+	--series-1: #257de0;
+	--series-2: #f47230;
+	--series-3: #00b894;
+	--series-4: #f2a600;
+	--series-5: #ee7fac;
+	--series-6: #008a17;
+	--series-7: #6a4ce2;
+	--series-8: #ec4647;
+	--series-other: #a1a1aa;
+}
+.dark {
+	--series-1: #338ced;
+	--series-2: #e76624;
+	--series-3: #00a888;
+	--series-4: #d28e05;
+	--series-5: #e24d8b;
+	--series-6: #0aac23;
+	--series-7: #9887ef;
+	--series-8: #eb6263;
+	--series-other: #74747d;
+}
