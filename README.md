@@ -7,6 +7,7 @@
   <p>
     <img src="https://img.shields.io/badge/status-in%20development-F14748" alt="Status: in development" />
     <img src="https://img.shields.io/badge/version-0.1.0-12151A" alt="Version 0.1.0" />
+    <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-555?logo=electron&logoColor=white" alt="macOS, Windows and Linux" />
     <img src="https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white" alt="Electron 45" />
     <img src="https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white" alt="Vue 3" />
     <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript 6" />
@@ -14,6 +15,7 @@
   <p>
     <a href="#supported-platforms">Platforms</a> ·
     <a href="#highlights">Highlights</a> ·
+    <a href="#macos-windows-and-linux">macOS, Windows &amp; Linux</a> ·
     <a href="#accounts--security">Accounts &amp; Security</a> ·
     <a href="#building-from-source">Build from Source</a>
   </p>
@@ -58,6 +60,20 @@ driver of the database they build on and get its features.
 - **Everyday tools:** schema compare, snippets, workspaces, data import from CSV, JSON and Excel, export to CSV, TSV, JSON, Excel, SQL, Markdown and XML, and a command palette (`⌘K`).
 - **English and German** UI.
 
+## macOS, Windows and Linux
+
+tystie is one app for all three systems, with installers for each:
+
+| System  | Installers             | Notes                                                 |
+| ------- | ---------------------- | ----------------------------------------------------- |
+| macOS   | `.dmg`, `.zip`         | Native title bar with traffic lights, Touch ID unlock |
+| Windows | Setup `.exe`, `.zip`   | Installs per user, no admin rights needed             |
+| Linux   | `.deb`, `.rpm`, `.zip` | Debian, Ubuntu, Fedora, RHEL and others               |
+
+Shortcuts adapt to the system: `⇧⌘↩` on macOS becomes `Ctrl+Shift+Enter` on Windows and Linux.
+tystie is developed on macOS. Windows and Linux builds are prepared but not yet tested on real
+machines (see [Building for macOS, Windows and Linux](#building-for-macos-windows-and-linux)).
+
 ## Accounts & Security
 
 You can create several local accounts on one device, for example one for work and one for side projects.
@@ -69,7 +85,7 @@ the Copilot.
 
 - The master password goes through scrypt (128 MiB) to a key that unwraps a random vault key. All data is encrypted with AES-256-GCM.
 - The master password is never stored. The vault key only exists in memory while the vault is unlocked.
-- Unlock with Touch ID, set up per account (the key is kept in the macOS keychain). Lock automatically when idle or on sleep.
+- Unlock with Touch ID on macOS, set up per account (the key is kept in the macOS keychain). Lock automatically when idle or on sleep.
 - Deleting an account moves its vault to the trash. It can only be opened again with that master password.
 - Hardened Electron fuses, a sandboxed renderer, and database access only in the main process.
 
@@ -87,6 +103,50 @@ npm run typecheck   # vue-tsc
 npm run lint        # ESLint
 npm run make        # installers: dmg and zip (macOS), Squirrel (Windows), deb and rpm (Linux)
 ```
+
+### Building for macOS, Windows and Linux
+
+tystie is developed and used on macOS. The code and the Forge config are prepared for Windows and
+Linux, but those builds have not been run on real machines yet.
+
+| System  | Command              | Output (in `out/make/`)                        | Build host needs                   |
+| ------- | -------------------- | ---------------------------------------------- | ---------------------------------- |
+| macOS   | `npm run make:mac`   | `.dmg`, `.zip`                                 | macOS                              |
+| Windows | `npm run make:win`   | Squirrel `tystie-Setup.exe` (per user), `.zip` | Windows (Squirrel needs no extras) |
+| Linux   | `npm run make:linux` | `.deb`, `.rpm`, `.zip`                         | `dpkg` + `fakeroot`, `rpmbuild`    |
+
+Build each system on that system (or on a CI runner of it), after `npm ci` there. Native drivers
+are installed for the machine npm runs on: DuckDB (`@duckdb/node-bindings-<os>-<arch>`), Couchbase
+(`@couchbase/couchbase-<os>-<arch>-napi`, copied by `scripts/couchbase-electron.mjs`), ssh2's optional
+crypto binding and cpu-features. A package for another system (`--platform=win32` on a Mac) builds,
+but carries the Mac binaries, and Forge prints a warning. oracledb runs in thin mode (pure JS).
+
+Platform-specific code lives in `src/main/platform.ts` (main process: process tree kill, `.cmd`
+launching on Windows, `~` expansion) and `src/shared/platform.ts` / `src/renderer/platform.ts` /
+`src/renderer/keys.ts` (renderer: shortcut labels, `data-platform` on `<html>`). UI texts write
+shortcuts with the macOS glyphs (⇧⌘↩). On Windows and Linux they read `Ctrl+Shift+Enter`
+(German `Strg+Umschalt+Eingabe`). Code uses `shortcut('Shift-Mod-Enter')`.
+
+What differs per system:
+
+- **Window:** macOS keeps the traffic lights in the app's title bar. Windows and Linux get the
+  window buttons drawn by Electron over the right end of the bar (`titleBarOverlay`).
+- **Menu:** macOS keeps Electron's default menu (app menu, ⌘Q). Windows and Linux get File, Edit,
+  View and Window without a visible menu bar, for the shortcuts. Closing the last window quits there.
+- **Touch ID** is macOS only. The option is not shown elsewhere.
+- **Lock on sleep:** Linux has no screen lock event in Electron, only sleep.
+
+Open points:
+
+- Not yet run on real Windows and Linux machines: title bar overlay, menu shortcuts, Squirrel
+  install and update, deb and rpm install, Wayland.
+- Windows code signing, macOS Developer ID signing and notarization, auto-update.
+- Windows Hello as a counterpart to Touch ID (not built, safeStorage uses DPAPI there).
+- On Linux, safeStorage falls back to plain text without a keyring (`basic_text`). It is only
+  used for Touch ID today, so nothing depends on it.
+- Squirrel `iconUrl` (icon in "Apps & features") needs a public URL.
+- External tools (kubectl, gcloud, aws, az, pg_dump …): search paths and install hints for Windows
+  and Linux.
 
 ### Test databases
 
