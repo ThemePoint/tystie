@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
 import type { SsmProxy } from '../../shared/ipc';
 import { cliTunnel, type CliTunnel, type CliTunnelEvents } from './cliTunnel';
-import { toolEnv } from './toolEnv';
+import { missingToolMessage } from '../../shared/cliTools';
+import { toolCommand, toolEnv } from './toolEnv';
+import { commandInvocation, platform } from '../platform';
 
 /**
  * AWS Systems Manager port forwarding: `aws ssm start-session` with the document
@@ -12,9 +14,8 @@ import { toolEnv } from './toolEnv';
 
 export const SSM_DOCUMENT = 'AWS-StartPortForwardingSessionToRemoteHost';
 
-const INSTALL_CLI = 'The AWS CLI is not installed or not on the PATH. Install it with brew install awscli or from https://aws.amazon.com/cli/';
-const INSTALL_PLUGIN =
-	'The Session Manager plugin is not installed or not on the PATH. Install it with brew install --cask session-manager-plugin or see https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html';
+const INSTALL_CLI = missingToolMessage('aws', platform);
+const INSTALL_PLUGIN = missingToolMessage('session-manager-plugin', platform);
 
 /** Options every aws call gets: region and, if set, the profile. `--flag=value`, so no value is read as an option. */
 const common = (proxy: Pick<SsmProxy, 'region' | 'profile'>): string[] => [`--region=${proxy.region}`, ...(proxy.profile ? [`--profile=${proxy.profile}`] : [])];
@@ -42,7 +43,14 @@ export function explainAws(output: string, proxy: Pick<SsmProxy, 'profile'>): st
 
 function aws(args: string[], timeout: number = 20_000): Promise<string> {
 	return new Promise((resolve, reject) => {
-		execFile('aws', args, { timeout, maxBuffer: 8 * 1024 * 1024, env: toolEnv() }, (err, stdout, stderr) => {
+		let run: ReturnType<typeof commandInvocation>;
+		try {
+			// An aws.cmd on Windows runs through cmd.exe with checked arguments (see platform.ts).
+			run = commandInvocation(toolCommand('aws'), args);
+		} catch (err) {
+			return reject(err as Error);
+		}
+		execFile(run.file, run.args, { timeout, maxBuffer: 8 * 1024 * 1024, env: toolEnv(), windowsHide: true, windowsVerbatimArguments: run.windowsVerbatimArguments }, (err, stdout, stderr) => {
 			if (!err) return resolve(stdout);
 			if ((err as NodeJS.ErrnoException).code === 'ENOENT') return reject(new Error(INSTALL_CLI));
 			reject(new Error(err.killed ? 'The AWS CLI did not answer in time' : (stderr || err.message).trim().split('\n').pop()));
@@ -53,7 +61,8 @@ function aws(args: string[], timeout: number = 20_000): Promise<string> {
 /** Fails with the install hint when session-manager-plugin is missing (the AWS CLI only says so after a session was started). */
 export function checkPlugin(): Promise<void> {
 	return new Promise((resolve, reject) => {
-		execFile('session-manager-plugin', ['--version'], { timeout: 10_000, env: toolEnv() }, err => {
+		const run = commandInvocation(toolCommand('session-manager-plugin'), ['--version']);
+		execFile(run.file, run.args, { timeout: 10_000, env: toolEnv(), windowsHide: true, windowsVerbatimArguments: run.windowsVerbatimArguments }, err => {
 			if ((err as NodeJS.ErrnoException | null)?.code === 'ENOENT') reject(new Error(INSTALL_PLUGIN));
 			else resolve();
 		});
@@ -81,7 +90,7 @@ export async function ssmTunnel(proxy: SsmProxy, target: { host: string; port: n
 	const tunnel = await cliTunnel(
 		{
 			name: 'aws ssm start-session',
-			command: 'aws',
+			command: toolCommand('aws'),
 			args: localPort => ssmArgs(proxy, instanceId, target.host, target.port, localPort),
 			localPort: proxy.localPort,
 			missing: INSTALL_CLI,

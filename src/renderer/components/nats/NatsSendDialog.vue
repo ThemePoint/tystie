@@ -11,6 +11,7 @@
 	import UiDialog from '../ui/UiDialog.vue';
 	import { formatStamp, payloadView } from '../kafka/kafkaFormat';
 	import { useNatsConfirm } from './natsFormat';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * Sends one message: published (core NATS, or through JetStream for the stream's acknowledgement) or
@@ -148,7 +149,9 @@
 			</section>
 		</form>
 		<template #footer>
-			<span class="mr-auto text-xs text-zinc-400"><kbd class="font-mono">⌘↵</kbd> {{ t(mode === 'publish' ? 'nats.send.publish' : 'nats.send.request') }}</span>
+			<span class="mr-auto text-xs text-zinc-400"
+				><kbd class="font-mono">{{ shortcut('Mod-Return') }}</kbd> {{ t(mode === 'publish' ? 'nats.send.publish' : 'nats.send.request') }}</span
+			>
 			<button type="button" class="btn-secondary" @click="dialog?.close()">{{ t(reply ? 'nats.close' : 'nats.cancel') }}</button>
 			<button type="button" class="btn-primary" :disabled="busy || !valid" @click="send">{{ busy ? t('nats.send.sending') : t(mode === 'publish' ? 'nats.send.publish' : 'nats.send.request') }}</button>
 		</template>

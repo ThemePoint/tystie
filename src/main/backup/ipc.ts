@@ -1,5 +1,4 @@
 import { stat } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { z } from 'zod';
@@ -22,6 +21,7 @@ import {
 import type { Connection, SchemaInfo } from '../../shared/ipc';
 import { quoteIdent } from '../../shared/sqlNames';
 import { resolveCloud } from '../cloud';
+import { toolPickerStart } from '../cloud/cliTools';
 import * as sessions from '../drivers/sessions';
 import { attemptLog } from '../logger';
 import { getConfig } from '../storage/configStore';
@@ -233,7 +233,7 @@ export function registerBackupIpc(): void {
 	ipcMain.handle(BACKUP_IPC.PICK_TOOL, async (e, tool: unknown): Promise<string | null> => {
 		if (!DUMP_TOOLS.includes(tool as DumpTool)) throw new Error('Unknown tool');
 		const win = BrowserWindow.fromWebContents(e.sender);
-		const start = process.platform === 'darwin' ? '/opt/homebrew/bin' : os.homedir();
+		const start = toolPickerStart();
 		const options: Electron.OpenDialogOptions = { title: String(tool), defaultPath: start, properties: ['openFile', 'showHiddenFiles'] };
 		const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
 		return result.canceled ? null : (result.filePaths[0] ?? null);

@@ -1,5 +1,8 @@
 import type { IapProxy } from '../../shared/ipc';
 import { cliTunnel, type CliTunnel, type CliTunnelEvents } from './cliTunnel';
+import { missingToolMessage } from '../../shared/cliTools';
+import { toolCommand } from './toolEnv';
+import { platform } from '../platform';
 
 /**
  * Google IAP TCP forwarding: `gcloud compute start-iap-tunnel`. To a Compute Engine instance (its own
@@ -8,7 +11,7 @@ import { cliTunnel, type CliTunnel, type CliTunnelEvents } from './cliTunnel';
  * instance itself or a host of a destination group. Credentials come from gcloud's login.
  */
 
-const INSTALL = 'gcloud is not installed or not on the PATH. Install the Google Cloud CLI with brew install --cask google-cloud-sdk or from https://cloud.google.com/sdk/docs/install';
+const INSTALL = missingToolMessage('gcloud', platform);
 
 /** The arguments of `gcloud compute start-iap-tunnel` to listen on 127.0.0.1:localPort. */
 export function iapArgs(proxy: IapProxy, host: string | undefined, port: number, localPort: number): string[] {
@@ -36,7 +39,7 @@ export function iapTunnel(proxy: IapProxy, target: { host?: string; port: number
 	return cliTunnel(
 		{
 			name: 'gcloud compute start-iap-tunnel',
-			command: 'gcloud',
+			command: toolCommand('gcloud'),
 			args: localPort => iapArgs(proxy, target.host, target.port, localPort),
 			localPort: proxy.localPort,
 			missing: INSTALL,

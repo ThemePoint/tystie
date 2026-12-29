@@ -4,8 +4,10 @@ import App from './App.vue';
 import i18n, { applyLocale } from './i18n';
 import { installTooltips } from './composables/useTooltip';
 import { applyTheme } from './composables/useTheme';
+import { applyPlatform } from './platform';
 
 async function start(): Promise<void> {
+	applyPlatform();
 	// Apply the saved language first, so the UI never flashes in the default one.
 	const preferences = await window.api.preferences.get();
 	applyLocale(preferences.locale);

@@ -15,6 +15,7 @@
 	import UiSelect from '../ui/UiSelect.vue';
 	import UiDateTimeInput from '../ui/UiDateTimeInput.vue';
 	import SqlEditor from './SqlEditor.vue';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * A snippet in its own tab: name and tools in one bar, the text, and a side panel like the View editor's
@@ -265,7 +266,7 @@
 			<button type="button" class="tool" :disabled="!connectionId || !sql.trim()" :title="t('queryBook.openInConsoleHint')" :aria-label="t('queryBook.openInConsole')" @click="open(false)"><SquareTerminal class="size-4" /></button>
 			<button type="button" class="run" :disabled="!connectionId || !sql.trim()" :title="t('queryBook.runHint')" @click="open(true)">
 				<Play class="size-3.5" />{{ t('queryBook.run') }}
-				<kbd class="font-sans text-[11px] text-zinc-400">⌘↩</kbd>
+				<kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Mod-Enter') }}</kbd>
 			</button>
 		</div>
 

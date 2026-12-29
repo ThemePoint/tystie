@@ -34,6 +34,7 @@
 	import { useExplorer } from '../../composables/useExplorer';
 	import { useQueryDocs } from '../../composables/useQueryDocs';
 	import { useQueryBook } from '../../composables/useQueryBook';
+	import { shortcut } from '../../keys';
 
 	const props = defineProps<{ connection: Connection; queryConsole?: QueryConsole | null; file?: QueryFile | null }>();
 	const columnCache = useColumnCache();
@@ -274,9 +275,9 @@
 		const range = editor.value?.selection();
 		const selected = !!range && range.from !== range.to;
 		const choice = await showContextMenu(event, [
-			{ id: 'cursor', label: t('query.runScope.cursor'), icon: TextCursor, detail: '⌘↩', enabled: !selected },
-			{ id: 'selection', label: t('query.runScope.selection'), icon: TextSelect, detail: '⌘↩', enabled: selected },
-			{ id: 'all', label: t('query.runScope.all'), icon: ListChecks, detail: '⇧⌘↩' },
+			{ id: 'cursor', label: t('query.runScope.cursor'), icon: TextCursor, detail: shortcut('Mod-Enter'), enabled: !selected },
+			{ id: 'selection', label: t('query.runScope.selection'), icon: TextSelect, detail: shortcut('Mod-Enter'), enabled: selected },
+			{ id: 'all', label: t('query.runScope.all'), icon: ListChecks, detail: shortcut('Shift-Mod-Enter') },
 		]);
 		if (choice === 'all') void execute(text.value, 'all', 0);
 		else if (choice === 'selection' && range) void execute(text.value.slice(range.from, range.to), 'selection', range.from);
@@ -378,7 +379,7 @@
 			<span v-else class="run-split">
 				<button type="button" class="run run-main" :disabled="!live || !ready" :title="t('query.runHint')" @click="runButton">
 					<Play class="size-3.5" /> {{ t('virtualView.run') }}
-					<kbd class="font-sans text-[11px] text-zinc-400">⌘↩</kbd>
+					<kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Mod-Enter') }}</kbd>
 				</button>
 				<button type="button" class="run run-more" :disabled="!live || !ready" :title="t('query.runScope.choose')" :aria-label="t('query.runScope.choose')" @click="runMenu"><ChevronDown class="size-3.5" /></button>
 			</span>

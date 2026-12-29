@@ -1,7 +1,7 @@
 <script setup lang="ts">
 	import { environmentName, environments } from '../../composables/useEnvironments';
 	import UiSwitch from '../ui/UiSwitch.vue';
-	import { computed, ref, type Component } from 'vue';
+	import { computed, nextTick, onMounted, provide, ref, type Component } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { Cloud, Server } from 'lucide-vue-next';
 	import UiDialog from '../ui/UiDialog.vue';
@@ -18,6 +18,8 @@
 	import { getPlatform, PLATFORM_GROUPS, PLATFORMS, transportsOf, type PlatformGroup, type PlatformId, type Transport } from '../../../shared/platforms';
 	import { useExplorer } from '../../composables/useExplorer';
 	import { createConnectionForm, NO_CATEGORY } from './connectionForm';
+	import { LEAVE_FOR_SETTINGS } from '../../composables/useCliTools';
+	import { useConfirm } from '../../composables/useConfirm';
 
 	/** `editId`: edit that connection instead of creating a new one. */
 	const props = defineProps<{ editId?: string | null }>();
@@ -34,6 +36,17 @@
 	const known = (id: string | null | undefined): id is string => !!id && categories.value.some(c => c.id === id);
 	const categoryId = editing ? (known(editing.categoryId) ? editing.categoryId : NO_CATEGORY) : known(activeCategory.value) ? activeCategory.value : (categories.value[0]?.id ?? NO_CATEGORY);
 	const { form, platform, shown, check, toInput, passwordFor, secretsFor, proxyApplies, sshApplies, tlsApplies } = createConnectionForm({ engine: editing?.engine ?? PLATFORMS[0].id, categoryId, t, initial: editing });
+
+	// A link to Settings → Tools (a missing tunnel CLI) closes the dialog, after asking when something was typed.
+	const { confirm } = useConfirm();
+	// Taken once the form's own watchers have filled in their defaults.
+	let pristine = '';
+	onMounted(() => void nextTick(() => (pristine = JSON.stringify(form))));
+	provide(LEAVE_FOR_SETTINGS, async () => {
+		if (JSON.stringify(form) !== pristine && !(await confirm({ title: t('cliTools.leave.title'), message: t('cliTools.leave.message'), confirmLabel: t('cliTools.leave.confirm'), cancelLabel: t('cliTools.leave.cancel') }))) return false;
+		close();
+		return true;
+	});
 
 	const busy = ref<boolean>(false);
 	const error = ref<string | null>(null);

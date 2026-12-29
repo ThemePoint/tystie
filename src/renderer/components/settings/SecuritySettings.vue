@@ -8,6 +8,7 @@
 	import TouchIdDialog from './TouchIdDialog.vue';
 	import { useSession } from '../../composables/useSession';
 	import { showToast } from '../../composables/useToast';
+	import { platformText } from '../../keys';
 
 	/** Master password, Touch ID and when the vault locks by itself. */
 	const { t } = useI18n();
@@ -86,7 +87,7 @@
 		<div class="flex items-center justify-between gap-6 px-4 py-3.5">
 			<div>
 				<div class="font-medium">{{ t('security.sleep.label') }}</div>
-				<div class="mt-0.5 text-xs text-zinc-500">{{ t('security.sleep.hint') }}</div>
+				<div class="mt-0.5 text-xs text-zinc-500">{{ platformText('security.sleep.hint', 'sleepHint') }}</div>
 			</div>
 			<UiSwitch v-model="lockOnSleep" :label="t('security.sleep.label')" />
 		</div>

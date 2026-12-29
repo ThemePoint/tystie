@@ -10,6 +10,7 @@
 	import ResultTabs from '../query/ResultTabs.vue';
 	import { useExplorer } from '../../composables/useExplorer';
 	import { formatCount } from '../../format';
+	import { shortcut } from '../../keys';
 
 	const props = defineProps<{ connection: Connection; live: boolean }>();
 	const text = defineModel<string>({ required: true });
@@ -40,7 +41,7 @@
 				<button v-if="loading" type="button" class="run" :disabled="cancelling" @click="cancel"> <Square class="size-3 fill-current" /> {{ t(cancelling ? 'query.cancelling' : 'query.cancel') }} </button>
 				<button v-else type="button" class="run" :disabled="!live" @click="run(text, 'cursor', text.length)">
 					<Play class="size-3.5" /> {{ t('virtualView.run') }}
-					<kbd class="font-sans text-[11px] text-zinc-400">⌘↩</kbd>
+					<kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Mod-Enter') }}</kbd>
 				</button>
 				<span v-if="result && !error && !loading" class="flex items-center gap-1.5 text-xs text-zinc-500 tabular-nums">
 					<Check class="size-3.5 text-emerald-600" />

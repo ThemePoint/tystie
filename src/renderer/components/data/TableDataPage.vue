@@ -1,4 +1,5 @@
 <script setup lang="ts">
+	import { shortcut } from '../../keys';
 	import { copyToClipboard } from '../../composables/useClipboard';
 	import { dialectOf, isSqlPlatform, hasQueries } from '../../../shared/platforms';
 	import { JOB_STATES, queueCommands, type QueueStatus } from '../../../shared/bullmq';
@@ -565,7 +566,7 @@
 		const items: ContextMenuItem[] = [
 			...(edits.editable.value && many
 				? [
-						{ id: 'fill', label: t('data.multi.edit', { n: cellCount }), icon: Pencil, detail: '⌥↩' },
+						{ id: 'fill', label: t('data.multi.edit', { n: cellCount }), icon: Pencil, detail: shortcut('Alt-Enter') },
 						{ id: 'fillNull', label: t('data.multi.null', { n: cellCount }), icon: Eraser },
 						...(rowCount > 1 ? [{ id: 'deleteRows', label: t('data.multi.deleteRows', { n: rowCount }), icon: Minus, danger: true }] : []),
 						{ type: 'separator' as const },
@@ -723,7 +724,7 @@
 					<span v-if="readOnlyText" class="flex items-center gap-1.5 px-2 text-xs text-zinc-400"><Lock class="size-3.5" /> {{ readOnlyText }}</span>
 					<template v-else-if="edits.editable.value">
 						<button type="button" class="tool" :title="t('data.edit.addRow')" @click="addRow"><Plus class="size-4" /></button>
-						<button type="button" class="tool" :title="`${t('data.edit.deleteRow')} (⌘⌫)`" :disabled="selectedRow === null" @click="selectedRow !== null && edits.toggleDelete(selectedRow)"><Minus class="size-4" /></button>
+						<button type="button" class="tool" :title="`${t('data.edit.deleteRow')} (${shortcut('Mod-Backspace')})`" :disabled="selectedRow === null" @click="selectedRow !== null && edits.toggleDelete(selectedRow)"><Minus class="size-4" /></button>
 						<span class="mx-1 h-4 w-px bg-zinc-200" />
 					</template>
 				</template>
@@ -752,7 +753,7 @@
 				<button type="button" class="tool" :title="t('data.preview.title')" :disabled="submitting" @click="showPreview"><Eye class="size-4" /></button>
 				<button type="button" class="submit" :disabled="submitting || status !== 'connected'" :title="t('data.edit.submitHint')" @click="submit">
 					{{ t(submitting ? 'data.edit.submitting' : 'data.edit.submit', { n: edits.count.value }, edits.count.value) }}
-					<kbd class="font-sans text-[11px] text-zinc-400">⌘↩</kbd>
+					<kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Mod-Enter') }}</kbd>
 				</button>
 			</template>
 		</div>

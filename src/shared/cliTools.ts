@@ -1,4 +1,5 @@
 import type { CloudImportProvider } from './importers';
+import type { OsPlatform } from './platform';
 
 /**
  * Command line tools of the cloud and tunnel features (kubectl port-forward, AWS SSM, Google IAP, the
@@ -16,13 +17,36 @@ export type CliTool = (typeof CLI_TOOLS)[number];
 
 export const isCliTool = (value: unknown): value is CliTool => (CLI_TOOLS as readonly unknown[]).includes(value);
 
-/** How to get a tool (Homebrew on macOS), alternatives. */
-export const CLI_INSTALL_HINTS: Record<CliTool, string[]> = {
-	kubectl: ['brew install kubectl'],
-	aws: ['brew install awscli'],
-	'session-manager-plugin': ['brew install --cask session-manager-plugin'],
-	gcloud: ['brew install --cask google-cloud-sdk'],
-	az: ['brew install azure-cli'],
+/**
+ * How to get a tool, per system, alternatives in order of preference: Homebrew on macOS, winget (scoop as
+ * alternative) on Windows. Linux: the distributions' packages where there are some, else the vendors' own
+ * packages (AWS publishes the CLI as snap and installer, session-manager-plugin as .deb and .rpm for x86_64).
+ */
+export const CLI_INSTALL_HINTS: Record<OsPlatform, Record<CliTool, string[]>> = {
+	darwin: {
+		kubectl: ['brew install kubectl'],
+		aws: ['brew install awscli'],
+		'session-manager-plugin': ['brew install --cask session-manager-plugin'],
+		gcloud: ['brew install --cask google-cloud-sdk'],
+		az: ['brew install azure-cli'],
+	},
+	win32: {
+		kubectl: ['winget install Kubernetes.kubectl', 'scoop install kubectl'],
+		aws: ['winget install Amazon.AWSCLI'],
+		'session-manager-plugin': ['winget install Amazon.SessionManagerPlugin'],
+		gcloud: ['winget install Google.CloudSDK'],
+		az: ['winget install Microsoft.AzureCLI'],
+	},
+	linux: {
+		kubectl: ['sudo snap install kubectl --classic'],
+		aws: ['sudo snap install aws-cli --classic', 'curl -o awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip && unzip awscliv2.zip && sudo ./aws/install'],
+		'session-manager-plugin': [
+			'curl -o session-manager-plugin.deb https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb && sudo dpkg -i session-manager-plugin.deb',
+			'sudo dnf install https://s3.amazonaws.com/session-manager-downloads/plugin/latest/linux_64bit/session-manager-plugin.rpm',
+		],
+		gcloud: ['sudo apt install google-cloud-cli', 'sudo dnf install google-cloud-cli'],
+		az: ['sudo apt install azure-cli', 'sudo dnf install azure-cli'],
+	},
 };
 
 /** A tool as it will be used (for the settings and the marks in the forms). */
@@ -52,10 +76,10 @@ export const IMPORT_TOOLS: Record<CloudImportProvider, CliTool> = { gcp: 'gcloud
 /**
  * The message main throws when a tool is missing. English like main's other errors. It names the tool,
  * the install command and the settings, and `missingToolIn` finds the tool in it again (for the link to
- * the settings).
+ * the settings). `os`: the system main runs on, for the install command.
  */
-export function missingToolMessage(tool: CliTool): string {
-	return `${tool} is not installed or was not found. Install it with ${CLI_INSTALL_HINTS[tool].join(' or ')}, or set its path in Settings → Tools.`;
+export function missingToolMessage(tool: CliTool, os: OsPlatform): string {
+	return `${tool} is not installed or was not found. Install it with ${CLI_INSTALL_HINTS[os][tool].join(' or ')}, or set its path in Settings → Tools.`;
 }
 
 const MISSING = /\b([a-z-]+) is not installed or was not found\b/;

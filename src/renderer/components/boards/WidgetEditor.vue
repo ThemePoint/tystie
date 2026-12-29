@@ -1,4 +1,5 @@
 <script setup lang="ts">
+	import { shortcut } from '../../keys';
 	import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { ArrowLeft, ChartArea, ChartBar, ChartColumnStacked, ChartLine, Hash, LoaderCircle, Play, RefreshCw, Sheet } from 'lucide-vue-next';
@@ -419,7 +420,7 @@
 							<button type="button" class="shrink-0 font-medium underline underline-offset-2" @click="resolved && explorer.connect(resolved.id)">{{ t('boards.widget.connect') }}</button>
 						</span>
 						<p v-if="submitted && problem" class="truncate text-xs text-danger">{{ problem }}</p>
-						<button type="button" class="btn-secondary h-8 shrink-0 px-3 text-xs" :disabled="!canRun" :title="'⌘↵'" @click="execute">
+						<button type="button" class="btn-secondary h-8 shrink-0 px-3 text-xs" :disabled="!canRun" :title="shortcut('Mod-Return')" @click="execute">
 							<LoaderCircle v-if="run.status === 'loading'" class="size-3.5 animate-spin" />
 							<Play v-else class="size-3.5" />
 							{{ t(run.status === 'loading' ? 'boards.editor.running' : 'boards.editor.run') }}

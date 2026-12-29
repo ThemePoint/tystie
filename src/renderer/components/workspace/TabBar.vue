@@ -37,19 +37,25 @@
 	};
 
 	// ---- workspaces: save the open tabs under a name, open a saved set ----
-	const { workspaces, loadWorkspaces, openWorkspace } = useWorkspaces();
+	const { workspaces, current: currentWorkspace, dirty: workspaceDirty, loadWorkspaces, openWorkspace, updateCurrent, leaveWorkspace } = useWorkspaces();
+	void loadWorkspaces();
 	const savingWorkspace = ref<boolean>(false);
 	const managingWorkspaces = ref<boolean>(false);
 	async function workspaceMenu(event: MouseEvent): Promise<void> {
 		await loadWorkspaces();
+		const open = currentWorkspace.value;
 		const choice = await showContextMenu(event, [
-			{ id: 'save', label: t('workspaces.save'), enabled: tabs.value.length > 0 },
+			...(workspaces.value.length ? workspaces.value.map(w => ({ id: `open:${w.id}`, label: w.name, detail: String(w.tabs.length), checked: w.id === open?.id })) : [{ id: 'none', label: t('workspaces.none'), enabled: false }]),
 			{ type: 'separator' },
-			...(workspaces.value.length ? workspaces.value.map(w => ({ id: `open:${w.id}`, label: w.name, detail: String(w.tabs.length) })) : [{ id: 'none', label: t('workspaces.none'), enabled: false }]),
+			...(open ? [{ id: 'update', label: t('workspaces.update', { name: open.name }), enabled: workspaceDirty.value }] : []),
+			{ id: 'save', label: t(open ? 'workspaces.saveAsNew' : 'workspaces.save'), enabled: tabs.value.length > 0 },
+			...(open ? [{ id: 'leave', label: t('workspaces.leave') }] : []),
 			{ type: 'separator' },
 			{ id: 'manage', label: t('workspaces.manage'), enabled: workspaces.value.length > 0 },
 		]);
-		if (choice === 'save') savingWorkspace.value = true;
+		if (choice === 'update') await updateCurrent();
+		else if (choice === 'leave') leaveWorkspace();
+		else if (choice === 'save') savingWorkspace.value = true;
 		else if (choice === 'manage') managingWorkspaces.value = true;
 		else if (choice?.startsWith('open:')) {
 			const workspace = workspaces.value.find(w => w.id === choice.slice(5));
@@ -230,8 +236,20 @@
 			<button v-else type="button" class="grid size-6 place-items-center rounded text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 disabled:opacity-40" :title="t('tabs.split')" :disabled="!mainKey" @click="mainKey && openToSide(mainKey)">
 				<Columns2 class="size-3.5" />
 			</button>
-			<button type="button" class="grid size-6 place-items-center rounded text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900" :title="t('workspaces.menu')" aria-haspopup="menu" @click="workspaceMenu">
-				<Bookmark class="size-3.5" />
+			<!-- Names the open workspace; a dot when the tabs differ from what it saved. -->
+			<button
+				type="button"
+				class="inline-flex h-6 max-w-44 shrink-0 items-center gap-1.5 rounded px-1.5 text-xs text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900"
+				:class="currentWorkspace ? 'text-zinc-700' : ''"
+				:title="currentWorkspace ? t(workspaceDirty ? 'workspaces.currentChanged' : 'workspaces.current', { name: currentWorkspace.name }) : t('workspaces.menu')"
+				aria-haspopup="menu"
+				@click="workspaceMenu"
+			>
+				<Bookmark class="size-3.5 shrink-0" :class="currentWorkspace ? 'fill-current' : ''" />
+				<template v-if="currentWorkspace">
+					<span class="truncate">{{ currentWorkspace.name }}</span>
+					<span v-if="workspaceDirty" class="size-1.5 shrink-0 rounded-full bg-zinc-400" />
+				</template>
 			</button>
 		</div>
 		<WorkspaceSaveDialog v-if="savingWorkspace" @close="savingWorkspace = false" />

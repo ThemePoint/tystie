@@ -13,6 +13,7 @@
 	import EngineBadge from '../ui/EngineBadge.vue';
 	import CopilotMessage from './CopilotMessage.vue';
 	import CopilotChats from './CopilotChats.vue';
+	import { shortcut } from '../../keys';
 
 	const { t } = useI18n();
 	const boards = useBoards();
@@ -174,7 +175,7 @@
 					>
 						<SquarePen class="size-4" />
 					</button>
-					<button type="button" class="header-button" :title="`${t('copilot.close')} (⌘J)`" @click="copilot.close()">
+					<button type="button" class="header-button" :title="`${t('copilot.close')} (${shortcut('Mod-j')})`" @click="copilot.close()">
 						<X class="size-4" />
 					</button>
 				</div>

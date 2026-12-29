@@ -1,4 +1,6 @@
+import type { CliTool } from './cliTools';
 import { baseOf, type PlatformId as DbEngine } from './platforms';
+import type { OsPlatform } from './platform';
 
 /**
  * Backup and restore with the databases' own tools (pg_dump, mysqldump, mongodump, …). Main finds the
@@ -38,7 +40,8 @@ export function backupFamily(of: DbEngine): BackupFamily | null {
 /** The external programs; a custom path can be set for each (Settings → Tools). */
 export const DUMP_TOOLS = ['pg_dump', 'pg_restore', 'psql', 'mysqldump', 'mysql', 'mongodump', 'mongorestore'] as const;
 export type DumpTool = (typeof DUMP_TOOLS)[number];
-export type ToolPaths = Partial<Record<DumpTool, string>>;
+/** Custom paths of the dump tools and of the cloud CLIs (shared/cliTools), per device. */
+export type ToolPaths = Partial<Record<DumpTool | CliTool, string>>;
 
 export const TOOLS_OF: Record<Exclude<BackupFamily, 'sqlite'>, DumpTool[]> = {
 	postgres: ['pg_dump', 'pg_restore', 'psql'],
@@ -46,16 +49,34 @@ export const TOOLS_OF: Record<Exclude<BackupFamily, 'sqlite'>, DumpTool[]> = {
 	mongodb: ['mongodump', 'mongorestore'],
 };
 
-/** How to get a tool (Homebrew on macOS); tystie never installs anything itself. */
-export const INSTALL_HINTS: Record<DumpTool, string[]> = {
-	pg_dump: ['brew install libpq', 'brew install postgresql@17'],
-	pg_restore: ['brew install libpq', 'brew install postgresql@17'],
-	psql: ['brew install libpq', 'brew install postgresql@17'],
-	mysqldump: ['brew install mysql-client', 'brew install mariadb'],
-	mysql: ['brew install mysql-client', 'brew install mariadb'],
-	mongodump: ['brew tap mongodb/brew', 'brew install mongodb-database-tools'],
-	mongorestore: ['brew tap mongodb/brew', 'brew install mongodb-database-tools'],
+/** Install commands per family and system, alternatives in order of preference. */
+const PG: Record<OsPlatform, string[]> = {
+	darwin: ['brew install libpq', 'brew install postgresql@17'],
+	win32: ['winget install PostgreSQL.PostgreSQL.17', 'scoop install postgresql'],
+	linux: ['sudo apt install postgresql-client', 'sudo dnf install postgresql'],
 };
+const MYSQL: Record<OsPlatform, string[]> = {
+	darwin: ['brew install mysql-client', 'brew install mariadb'],
+	win32: ['winget install Oracle.MySQL', 'scoop install mysql'],
+	linux: ['sudo apt install mysql-client', 'sudo apt install mariadb-client', 'sudo dnf install mysql', 'sudo dnf install mariadb'],
+};
+/** Linux: from MongoDB's own package repository (see `installNote`). */
+const MONGO: Record<OsPlatform, string[]> = {
+	darwin: ['brew tap mongodb/brew', 'brew install mongodb-database-tools'],
+	win32: ['winget install MongoDB.DatabaseTools'],
+	linux: ['sudo apt install mongodb-database-tools', 'sudo dnf install mongodb-database-tools'],
+};
+
+/**
+ * How to get a tool, per system: Homebrew on macOS, winget (scoop as alternative) on Windows, apt and
+ * dnf on Linux. tystie never installs anything itself.
+ */
+export const INSTALL_HINTS: Record<OsPlatform, Record<DumpTool, string[]>> = Object.fromEntries(
+	(['darwin', 'win32', 'linux'] as const).map(os => [os, { pg_dump: PG[os], pg_restore: PG[os], psql: PG[os], mysqldump: MYSQL[os], mysql: MYSQL[os], mongodump: MONGO[os], mongorestore: MONGO[os] }]),
+) as Record<OsPlatform, Record<DumpTool, string[]>>;
+
+/** What to know besides the commands (i18n `backup.installNotes`): the MongoDB tools are not in the Linux distributions. */
+export const installNote = (tool: DumpTool, os: OsPlatform): 'mongoRepo' | null => (os === 'linux' && (tool === 'mongodump' || tool === 'mongorestore') ? 'mongoRepo' : null);
 
 export interface ToolInfo {
 	tool: DumpTool;

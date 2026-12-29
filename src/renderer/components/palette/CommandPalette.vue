@@ -8,6 +8,7 @@
 	import { usePalette } from './usePalette';
 	import { usePaletteItems, type PaletteGroup, type PaletteItem } from './usePaletteItems';
 	import { scoreItem, tokenize } from './fuzzy';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * ⌘K: one field over connections, tables (from the loaded schema caches), Views, consoles, files,
@@ -17,9 +18,6 @@
 	const palette = usePalette();
 	const items = usePaletteItems();
 	const { selectedConnectionId, statusOf } = useExplorer();
-
-	const isMac = navigator.userAgent.includes('Macintosh');
-	const mod = isMac ? '⌘' : 'Ctrl';
 
 	const query = ref<string>('');
 	const input = ref<HTMLInputElement | null>(null);
@@ -246,7 +244,7 @@
 						<span v-else class="flex-1" />
 						<span v-if="item.group === 'connections'" class="size-1.5 shrink-0 rounded-full" :class="live(item) ? 'bg-emerald-500' : 'bg-zinc-300'" />
 						<span v-if="indexOf(item) === active && item.side" class="flex shrink-0 items-center gap-1 text-[11px] text-zinc-400"
-							><kbd class="keycap">{{ mod }}↵</kbd></span
+							><kbd class="keycap">{{ shortcut('Mod-Return') }}</kbd></span
 						>
 					</button>
 					<div v-if="section.more" class="px-2.5 pt-0.5 pb-1 text-xs text-zinc-400">{{ t('palette.more', { n: section.more }, section.more) }}</div>
@@ -256,9 +254,13 @@
 
 			<footer class="flex h-8 shrink-0 items-center gap-3.5 border-t border-zinc-100 px-3.5 text-[11px] text-zinc-400">
 				<span class="flex items-center gap-1"><kbd class="keycap">↑</kbd><kbd class="keycap">↓</kbd>{{ t('palette.hints.navigate') }}</span>
-				<span class="flex items-center gap-1"><kbd class="keycap">↵</kbd>{{ t('palette.hints.open') }}</span>
 				<span class="flex items-center gap-1"
-					><kbd class="keycap">{{ mod }}↵</kbd>{{ t('palette.hints.side') }}</span
+					><kbd class="keycap">{{ shortcut('Return') }}</kbd
+					>{{ t('palette.hints.open') }}</span
+				>
+				<span class="flex items-center gap-1"
+					><kbd class="keycap">{{ shortcut('Mod-Return') }}</kbd
+					>{{ t('palette.hints.side') }}</span
 				>
 				<span class="ml-auto flex items-center gap-1"><kbd class="keycap">&gt;</kbd>{{ t('palette.hints.actions') }}</span>
 			</footer>

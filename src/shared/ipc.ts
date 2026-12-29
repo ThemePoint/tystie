@@ -101,6 +101,7 @@ export const IPC = {
 	WORKSPACE_SAVE: 'workspaces:save',
 	WORKSPACE_RENAME: 'workspaces:rename',
 	WORKSPACE_DELETE: 'workspaces:delete',
+	WORKSPACE_REORDER: 'workspaces:reorder',
 	/** Transactions a console holds open (see shared/transactions). */
 	TRANSACTION_QUERY: 'transaction:query',
 	TRANSACTION_COMMIT: 'transaction:commit',

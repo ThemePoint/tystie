@@ -6,26 +6,31 @@ import { bootstrap } from './bootstrap';
 import { disconnectAll } from './drivers/sessions';
 import log from './logger';
 import { appIcon } from './window';
+import { installAppMenu } from './menu';
+import { isMac, isWindows } from './platform';
 
-// Handle creating/removing shortcuts on Windows when installing/uninstalling.
+// Windows: the Squirrel installer starts the app once per install / update / uninstall step to
+// create or remove shortcuts (electron-squirrel-startup does that). Such a run quits straight away.
 if (started) {
 	app.quit();
-}
-
-// One instance only: a second launch focuses the running window (see bootstrap).
-if (!app.requestSingleInstanceLock()) {
+} else if (!app.requestSingleInstanceLock()) {
+	// One instance only: a second launch focuses the running window (see bootstrap).
 	log.info('[app] another instance is running; it is brought to the front instead');
 	app.quit();
 } else {
+	// Windows groups the task bar button and notifications by this id: the one Squirrel's shortcuts carry.
+	if (isWindows) app.setAppUserModelId('com.squirrel.tystie.tystie');
 	app.whenReady().then(() => {
 		// In development the Dock shows Electron's icon; the packaged app takes it from the bundle.
-		if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(appIcon());
+		if (isMac && !app.isPackaged) app.dock?.setIcon(appIcon());
+		installAppMenu();
 		return bootstrap();
 	});
 }
 
+// macOS apps stay open without windows (the Dock icon opens a new one, see bootstrap's `activate`).
 app.on('window-all-closed', () => {
-	if (process.platform !== 'darwin') app.quit();
+	if (!isMac) app.quit();
 });
 
 // Close open database connections before quitting (once; the second quit goes through).

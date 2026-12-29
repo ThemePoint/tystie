@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import net from 'node:net';
 import { toolEnv } from './toolEnv';
+import { commandInvocation, isWindows, killProcessTree } from '../platform';
 
 /**
  * A tunnel opened by a command line tool that listens on a local port by itself (`aws ssm start-session`,
@@ -47,23 +48,13 @@ export interface CliTunnel {
 const running = new Set<ChildProcess>();
 let exitHook = false;
 
-const groups = process.platform !== 'win32';
+/** Own process group on macOS and Linux. Windows has none: there taskkill ends the tree (see platform.ts). */
+const groups = !isWindows;
 
 /** Stops the tool and everything in its process group; a second, hard signal follows if needed. */
 export function killTree(proc: ChildProcess): void {
 	running.delete(proc);
-	const pid = proc.pid;
-	if (!pid) return;
-	const send = (signal: NodeJS.Signals): void => {
-		try {
-			if (groups) process.kill(-pid, signal);
-			else proc.kill(signal);
-		} catch {
-			// Already gone.
-		}
-	};
-	send('SIGTERM');
-	setTimeout(() => send('SIGKILL'), 3000).unref();
+	killProcessTree(proc, { group: groups });
 }
 
 /** A port on 127.0.0.1 that is free right now (or the fixed one, if it is free). */
@@ -106,14 +97,21 @@ function runOnce(spec: CliTunnelSpec, port: number, signal?: AbortSignal): Promi
 	return new Promise((resolve, reject) => {
 		let proc: ChildProcess;
 		try {
-			proc = spawn(spec.command, spec.args(port), { stdio: ['ignore', 'pipe', 'pipe'], env: toolEnv(), detached: groups, windowsHide: true });
+			// gcloud is gcloud.cmd on Windows: started through cmd.exe with checked arguments (see platform.ts).
+			const run = commandInvocation(spec.command, spec.args(port));
+			proc = spawn(run.file, run.args, { stdio: ['ignore', 'pipe', 'pipe'], env: toolEnv(), detached: groups, windowsHide: true, windowsVerbatimArguments: run.windowsVerbatimArguments });
 		} catch (err) {
 			return reject(err as Error);
 		}
 		running.add(proc);
 		if (!exitHook) {
 			exitHook = true;
-			process.once('exit', () => [...running].forEach(killTree));
+			process.once('exit', () =>
+				[...running].forEach(p => {
+					running.delete(p);
+					killProcessTree(p, { group: groups, sync: true });
+				}),
+			);
 		}
 		let output = '';
 		let settled = false;

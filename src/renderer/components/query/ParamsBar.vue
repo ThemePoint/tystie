@@ -8,6 +8,7 @@
 	import type { PendingRun } from './useStatementRunner';
 	import UiSelect from '../ui/UiSelect.vue';
 	import UiDateTimeInput from '../ui/UiDateTimeInput.vue';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * The values of a statement's parameters, asked for under the editor when it runs: one row per
@@ -243,7 +244,7 @@
 			<button type="button" class="quiet" @click="emit('cancel')"><X class="size-3.5" />{{ t('params.cancel') }}</button>
 			<button type="button" class="run" :disabled="tried && !ready" @click="submit">
 				<component :is="pending.kind === 'explain' ? Gauge : Play" class="size-3.5" />{{ pending.kind === 'explain' ? t('params.explain') : t('params.run') }}
-				<kbd class="font-sans text-[11px] text-zinc-400">↩</kbd>
+				<kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Enter') }}</kbd>
 			</button>
 		</div>
 		<div class="grid max-h-44 gap-x-4 gap-y-1.5 overflow-y-auto" :style="{ gridTemplateColumns: extra.length ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(min(100%, 22rem), 1fr))' }">

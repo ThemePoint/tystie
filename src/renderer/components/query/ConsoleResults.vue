@@ -28,6 +28,7 @@
 	import { graphJson } from '../../../shared/graph';
 	import { cascadeMenu, type CascadeTarget } from '../../composables/useRowCascade';
 	import type { RowKey } from '../../../shared/rowCascade';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * A console's result: the grid with links along foreign keys (when the columns come straight from
@@ -267,7 +268,7 @@
 		const items: ContextMenuItem[] = [
 			...(many
 				? [
-						{ id: 'fill', label: t('data.multi.edit', { n: cellCount }), icon: Pencil, detail: '⌥↩' },
+						{ id: 'fill', label: t('data.multi.edit', { n: cellCount }), icon: Pencil, detail: shortcut('Alt-Enter') },
 						{ id: 'fillNull', label: t('data.multi.null', { n: cellCount }), icon: Eraser },
 						...(rowCount > 1 ? [{ id: 'deleteRows', label: t('data.multi.deleteRows', { n: rowCount }), icon: Minus, danger: true }] : []),
 					]
@@ -361,7 +362,7 @@
 					<button type="button" class="tool" :title="t('data.preview.title')" :disabled="submitting" @click="showPreview"><Eye class="size-3.5" /></button>
 					<button type="button" class="submit" :disabled="submitting" :title="t('data.edit.submitHint')" @click="submit">
 						{{ t(submitting ? 'data.edit.submitting' : 'data.edit.submit', { n: edits.count.value }, edits.count.value) }}
-						<kbd class="font-sans text-[11px] text-zinc-400">⌘↩</kbd>
+						<kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Mod-Enter') }}</kbd>
 					</button>
 				</template>
 				<span class="mx-1 h-4 w-px shrink-0 bg-zinc-200" />

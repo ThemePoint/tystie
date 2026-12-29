@@ -3,6 +3,7 @@ const queryBookEn = {
 	section: 'Snippets',
 	sectionHint: 'Saved queries and reusable pieces, for every connection',
 	new: 'New snippet',
+	newEllipsis: 'New snippet …',
 	empty: 'No snippets yet.',
 	emptyHint: 'Save a query from a console with ⇧⌘B or from the run history.',
 	noMatch: 'No snippets match.',

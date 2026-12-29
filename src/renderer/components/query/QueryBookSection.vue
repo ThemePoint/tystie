@@ -199,10 +199,15 @@
 					<EngineBadge v-if="entry.engine && book.renaming.value !== entry.id" :engine="entry.engine" class="ml-auto opacity-70" />
 				</div>
 			</template>
-			<p v-if="!book.entries.value.length" class="px-2 py-1 text-xs text-zinc-400">
-				{{ t('queryBook.empty') }}
-				<span class="block">{{ t('queryBook.emptyHint') }}</span>
-			</p>
+			<button
+				v-if="!book.entries.value.length"
+				type="button"
+				class="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-zinc-400 transition-colors hover:bg-zinc-200/50 hover:text-zinc-700"
+				:title="t('queryBook.emptyHint')"
+				@click="newEntry"
+			>
+				<Plus class="size-3.5 shrink-0" />{{ t('queryBook.newEllipsis') }}
+			</button>
 			<p v-else-if="!shownCount" class="px-2 py-1 text-xs text-zinc-400">{{ t('queryBook.noMatch') }}</p>
 		</div>
 	</div>

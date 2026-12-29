@@ -12,6 +12,7 @@
 	import { AlignLeft, Minimize2 } from 'lucide-vue-next';
 	import { compactJson, formatJson, jsonProblem } from '../data/structuredValues';
 	import { usePopover } from './usePopover';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * JSON value editor: a code editor with checking and formatting. `cell` fills a grid cell and opens
@@ -129,14 +130,14 @@
 				<div ref="pop" class="fixed z-[120] flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-[13px] shadow-lg" :style="style" @keydown.stop>
 					<div ref="host" class="max-h-72 min-h-40 overflow-auto" />
 					<div class="flex items-center gap-1 border-t border-zinc-100 px-2 py-1.5">
-						<button type="button" class="tool" :title="`${t('json.format')} (⇧⌥F)`" :disabled="!!problem" @click="reformat(true)"><AlignLeft class="size-3.5" /></button>
+						<button type="button" class="tool" :title="`${t('json.format')} (${shortcut('Shift-Alt-f')})`" :disabled="!!problem" @click="reformat(true)"><AlignLeft class="size-3.5" /></button>
 						<button type="button" class="tool" :title="t('json.compact')" :disabled="!!problem" @click="reformat(false)"><Minimize2 class="size-3.5" /></button>
 						<span class="ml-1 min-w-0 flex-1 truncate text-xs" :class="problem ? (strict ? 'text-rose-600' : 'text-amber-600') : 'text-zinc-400'" :title="problem ?? undefined">
 							{{ problem ?? t('json.valid') }}
 						</span>
 						<button type="button" class="h-7 rounded-md px-2.5 text-xs text-zinc-600 hover:bg-zinc-100" @click="cancel">{{ t('json.cancel') }}</button>
 						<button type="button" class="h-7 rounded-md bg-zinc-900 px-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40" :disabled="blocked" @click="apply"
-							>{{ t('json.apply') }} <span class="ml-0.5 text-zinc-400">⌘↩</span></button
+							>{{ t('json.apply') }} <span class="ml-0.5 text-zinc-400">{{ shortcut('Mod-Enter') }}</span></button
 						>
 					</div>
 				</div>
@@ -149,7 +150,7 @@
 				:class="problem && strict ? 'border-rose-400 focus-within:ring-rose-500/15' : 'border-zinc-200 focus-within:border-zinc-500 focus-within:ring-zinc-900/[0.06]'"
 			/>
 			<div class="mt-1 flex items-center gap-1">
-				<button type="button" class="tool" :title="`${t('json.format')} (⇧⌥F)`" :disabled="!!problem" @mousedown.prevent @click="reformat(true)"><AlignLeft class="size-3.5" /></button>
+				<button type="button" class="tool" :title="`${t('json.format')} (${shortcut('Shift-Alt-f')})`" :disabled="!!problem" @mousedown.prevent @click="reformat(true)"><AlignLeft class="size-3.5" /></button>
 				<button type="button" class="tool" :title="t('json.compact')" :disabled="!!problem" @mousedown.prevent @click="reformat(false)"><Minimize2 class="size-3.5" /></button>
 				<span v-if="problem" class="min-w-0 flex-1 truncate text-[11px]" :class="strict ? 'text-rose-600' : 'text-amber-600'" :title="problem">{{ problem }}</span>
 			</div>

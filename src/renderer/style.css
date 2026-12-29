@@ -1,8 +1,9 @@
 @import 'tailwindcss';
 
 @theme {
-	--font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
-	--font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+	/* macOS takes the first entries. Windows: Segoe UI and Cascadia Mono / Consolas. Linux: the desktop's font, DejaVu / Liberation. */
+	--font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, Ubuntu, Cantarell, 'Noto Sans', 'DejaVu Sans', sans-serif;
+	--font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace;
 	/* The one signal for destructive actions: a deep, muted red that sits with the zinc neutrals (6.6:1 on white). */
 	--color-danger: #b42318;
 	--color-danger-hover: #912018;
@@ -205,6 +206,13 @@
 }
 @utility app-no-drag {
 	-webkit-app-region: no-drag;
+}
+
+/* Windows and Linux draw wide, always visible scroll bars: thin ones in the neutrals instead (macOS keeps its overlay bars). */
+html[data-platform='win32'] *,
+html[data-platform='linux'] * {
+	scrollbar-width: thin;
+	scrollbar-color: var(--color-zinc-300) transparent;
 }
 
 html,

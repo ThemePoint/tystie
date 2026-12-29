@@ -6,6 +6,8 @@
 	import { showToast } from '../../composables/useToast';
 	import { cleanError } from '../query/useStatementRunner';
 	import UiSelect from '../ui/UiSelect.vue';
+	import MissingToolsNote from '../settings/MissingToolsNote.vue';
+	import { IMPORT_TOOLS } from '../../../shared/cliTools';
 
 	/**
 	 * Step 2 of the import for the cloud: one box per provider with whether its CLI is there and signed
@@ -108,6 +110,9 @@
 				<code class="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono text-[11px] text-zinc-700">{{ boxes[provider].status!.command }}</code>
 				<button type="button" class="icon-button" :title="t('import.cloud.copy')" @click="copy(boxes[provider].status!.command!)"><Copy class="size-3.5" /></button>
 			</div>
+
+			<!-- No CLI: nothing works here without it. How to install it, or where to set its path. -->
+			<MissingToolsNote v-if="boxes[provider].status?.state === 'missing'" class="mt-2.5 ml-12" :tools="[IMPORT_TOOLS[provider]]" bare />
 
 			<!-- Ready: where to search. -->
 			<div v-if="boxes[provider].status?.state === 'ready'" class="mt-2.5 ml-12 flex flex-wrap items-center gap-2">

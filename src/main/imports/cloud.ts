@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
-import os from 'node:os';
-import path from 'node:path';
 import { ALL_REGIONS, CLOUD_SCAN_MAX_SCOPES, type CloudImportProvider, type CloudImportStatus, type CloudScanRequest, type ImportCandidate, type ImportSource } from '../../shared/importers';
 import log from '../logger';
+import { IMPORT_TOOLS, missingToolMessage, type CliTool } from '../../shared/cliTools';
+import { toolCommand, toolEnv } from '../cloud/toolEnv';
+import { commandInvocation, platform } from '../platform';
 
 /**
  * Databases in the cloud, found through the providers' own CLIs (gcloud, aws, az) with the account
@@ -16,15 +17,10 @@ const SCAN_TIMEOUT_MS = 30_000;
 const PARALLEL = 6;
 
 const LOGIN: Record<CloudImportProvider, string> = { gcp: 'gcloud auth login', aws: 'aws configure sso', azure: 'az login' };
-const BINARY: Record<CloudImportProvider, string> = { gcp: 'gcloud', aws: 'aws', azure: 'az' };
+const BINARY = IMPORT_TOOLS;
 
-/** Apps started from the Finder get a minimal PATH; the CLIs usually live in Homebrew or the Cloud SDK. */
-const toolEnv = (): NodeJS.ProcessEnv => {
-	const home = os.homedir();
-	const extra = ['/opt/homebrew/bin', '/usr/local/bin', path.join(home, 'google-cloud-sdk/bin'), '/opt/homebrew/share/google-cloud-sdk/bin', '/usr/local/share/google-cloud-sdk/bin', '/usr/local/aws-cli'];
-	// No colours, no prompts, no update notices in the output.
-	return { ...process.env, PATH: [...(process.env.PATH ?? '').split(':').filter(Boolean), ...extra].join(':'), CLOUDSDK_CORE_DISABLE_PROMPTS: '1', AWS_PAGER: '', AZURE_CORE_NO_COLOR: 'true', AZURE_CORE_ONLY_SHOW_ERRORS: 'true' };
-};
+/** The CLIs' PATH (custom paths of Settings → Tools first), without colours, prompts or update notices in the output. */
+const cliEnv = (): NodeJS.ProcessEnv => ({ ...toolEnv(), AZURE_CORE_NO_COLOR: 'true', AZURE_CORE_ONLY_SHOW_ERRORS: 'true' });
 
 class CliError extends Error {
 	constructor(
@@ -35,11 +31,18 @@ class CliError extends Error {
 	}
 }
 
-function run(binary: string, args: string[], timeout: number = SCAN_TIMEOUT_MS): Promise<string> {
+function run(binary: CliTool, args: string[], timeout: number = SCAN_TIMEOUT_MS): Promise<string> {
 	return new Promise((resolve, reject) => {
-		execFile(binary, args, { timeout, maxBuffer: 32 * 1024 * 1024, env: toolEnv() }, (err, stdout, stderr) => {
+		let cmd: ReturnType<typeof commandInvocation>;
+		try {
+			// gcloud.cmd and az.cmd on Windows run through cmd.exe with checked arguments (see platform.ts).
+			cmd = commandInvocation(toolCommand(binary), args);
+		} catch (err) {
+			return reject(new CliError((err as Error).message));
+		}
+		execFile(cmd.file, cmd.args, { timeout, maxBuffer: 32 * 1024 * 1024, env: cliEnv(), windowsHide: true, windowsVerbatimArguments: cmd.windowsVerbatimArguments }, (err, stdout, stderr) => {
 			if (!err) return resolve(stdout);
-			if ((err as NodeJS.ErrnoException).code === 'ENOENT') return reject(new CliError(`${binary} is not installed`, true));
+			if ((err as NodeJS.ErrnoException).code === 'ENOENT') return reject(new CliError(missingToolMessage(binary, platform), true));
 			const last = (stderr || err.message)
 				.trim()
 				.split('\n')
@@ -49,7 +52,7 @@ function run(binary: string, args: string[], timeout: number = SCAN_TIMEOUT_MS):
 		});
 	});
 }
-const json = async <T>(binary: string, args: string[], timeout?: number): Promise<T> => JSON.parse((await run(binary, args, timeout)) || 'null') as T;
+const json = async <T>(binary: CliTool, args: string[], timeout?: number): Promise<T> => JSON.parse((await run(binary, args, timeout)) || 'null') as T;
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});

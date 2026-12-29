@@ -1,12 +1,12 @@
 import { app, BrowserWindow, shell } from 'electron';
 import path from 'node:path';
 import log from './logger';
-import { windowBackground } from './preferences/ipc';
+import { titleBarOverlay, windowBackground } from './preferences/ipc';
+import { isMac } from './platform';
 
 /** The app icon as a PNG (assets/icon.png, rendered by scripts/build-icons.mjs); packaged it is a resource. */
 export const appIcon = (): string => (app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.join(app.getAppPath(), 'assets', 'icon.png'));
 
-const isMac = process.platform === 'darwin';
 /** The window is shown at the latest after this, even if the page never paints (load failed, renderer stuck). */
 const SHOW_FALLBACK_MS = 4000;
 const RELOAD_DELAY_MS = 1000;
@@ -31,10 +31,12 @@ export function createMainWindow(): BrowserWindow {
 		show: false,
 		backgroundColor: windowBackground(),
 		// Windows and Linux show it in the task bar; macOS takes the bundle's .icns (in development: see main.ts).
-		...(process.platform !== 'darwin' ? { icon: appIcon() } : {}),
-		titleBarStyle: isMac ? 'hidden' : 'default',
-		// Vertically centred in the 48px title bar (TitleBar.vue).
-		trafficLightPosition: isMac ? { x: 16, y: 16 } : undefined,
+		...(!isMac ? { icon: appIcon() } : {}),
+		// The app draws its own 48px title bar (TitleBar.vue) on every system.
+		titleBarStyle: 'hidden',
+		// macOS: the traffic lights, vertically centred in the bar. Windows and Linux: the window buttons
+		// over its right end (the bar leaves room for them).
+		...(isMac ? { trafficLightPosition: { x: 16, y: 16 } } : { titleBarOverlay: titleBarOverlay() }),
 		webPreferences: {
 			// Built next to main.cjs by the Forge Vite plugin.
 			preload: path.join(__dirname, 'preload.cjs'),

@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { OpenTab } from '../../shared/ipc';
 import { BOARD_TAB_SCOPE } from '../../shared/boards';
 import { dialectOf, isSqlPlatform } from '../../shared/platforms';
@@ -24,6 +24,17 @@ const { held } = useHeldTransactions();
 const t = i18n.global.t;
 
 const workspaces = ref<Workspace[]>([]);
+/**
+ * The workspace last opened or saved, shown in the tab bar so it is clear where one is. Not a mode: tabs
+ * stay free to change, the bar only says the set differs from the saved one and offers to store it.
+ */
+const currentId = ref<string | null>(null);
+const current = computed(() => workspaces.value.find(w => w.id === currentId.value) ?? null);
+// Another account has other workspaces.
+window.addEventListener('tystie:locked', () => {
+	currentId.value = null;
+	workspaces.value = [];
+});
 
 /** The name the tab bar shows, saved with the tab so a skipped one can be named later. */
 function labelOf(tab: OpenTab): string {
@@ -131,13 +142,8 @@ async function bringBack(connectionId: string): Promise<void> {
 }
 
 // ---- named workspaces ----
-async function loadWorkspaces(): Promise<void> {
-	workspaces.value = await window.api.workspace.list().catch(() => workspaces.value);
-}
-
-/** Saves the open tabs and the split view under `name` (an existing one of that name is replaced). */
-async function saveWorkspace(name: string): Promise<void> {
-	// Query Book tabs are not part of workspaces (the entries are reached from the explorer), nor are one-off delete / key previews.
+/** The open tabs as a workspace would store them (Query Book tabs and one-off previews are left out). */
+function snapshot(): Pick<Workspace, 'tabs' | 'active' | 'side'> {
 	const list = tabsState.tabs.value.filter(tab => tab.kind !== 'querybook' && tab.kind !== 'cascade');
 	const index = (key: string | null): number | undefined => {
 		const i = list.findIndex(tab => tab.key === key);
@@ -145,8 +151,27 @@ async function saveWorkspace(name: string): Promise<void> {
 	};
 	const active = index(tabsState.mainKey.value);
 	const side = index(tabsState.sideKey.value);
-	const input = { name, tabs: list.map(toSaved), ...(active !== undefined ? { active } : {}), ...(side !== undefined ? { side } : {}) };
+	return { tabs: list.map(toSaved), ...(active !== undefined ? { active } : {}), ...(side !== undefined ? { side } : {}) };
+}
+/** Which tabs are open (and in which pane) differs from the saved workspace. Order of tabs counts too. */
+const dirty = computed((): boolean => {
+	const saved = current.value;
+	if (!saved) return false;
+	const now = snapshot();
+	const keys = (tabs: WorkspaceTab[]): string[] => tabs.map(tab => tabsState.keyOf(tab));
+	const at = (tabs: WorkspaceTab[], i: number | undefined): string => (i === undefined || !tabs[i] ? '' : tabsState.keyOf(tabs[i]));
+	return JSON.stringify(keys(now.tabs)) !== JSON.stringify(keys(saved.tabs)) || at(now.tabs, now.active) !== at(saved.tabs, saved.active) || at(now.tabs, now.side) !== at(saved.tabs, saved.side);
+});
+
+async function loadWorkspaces(): Promise<void> {
+	workspaces.value = await window.api.workspace.list().catch(() => workspaces.value);
+}
+
+/** Saves the open tabs and the split view under `name` (an existing one of that name is replaced). */
+async function saveWorkspace(name: string): Promise<void> {
+	const input = { name, ...snapshot() };
 	workspaces.value = await window.api.workspace.save(JSON.parse(JSON.stringify(input)));
+	currentId.value = workspaces.value.find(w => w.name.toLowerCase() === name.trim().toLowerCase())?.id ?? null;
 	showToast(t('workspaces.saved', { name: name.trim() }), 'success', 2000);
 }
 
@@ -155,6 +180,7 @@ async function saveWorkspace(name: string): Promise<void> {
  * it back). Missing consoles, files, views and tables are skipped and named.
  */
 function openWorkspace(workspace: Workspace): void {
+	currentId.value = workspace.id;
 	const { ok, skipped } = sortOut(workspace.tabs);
 	const keep = new Set(tabsState.tabs.value.filter(tab => held.has(tab.key)).map(tab => tab.key));
 	tabsState.addTabs(ok, true, keep);
@@ -181,8 +207,26 @@ async function renameWorkspace(id: string, name: string): Promise<void> {
 
 async function deleteWorkspace(id: string): Promise<void> {
 	workspaces.value = await window.api.workspace.remove(id);
+	if (currentId.value === id) currentId.value = null;
+}
+
+async function reorderWorkspaces(ids: string[]): Promise<void> {
+	// Shown at once, then confirmed by what the vault stored.
+	const byId = new Map(workspaces.value.map(w => [w.id, w]));
+	workspaces.value = ids.map(id => byId.get(id)).filter((w): w is Workspace => !!w);
+	workspaces.value = await window.api.workspace.reorder(ids);
+}
+
+/** Stores the open tabs into the current workspace. */
+async function updateCurrent(): Promise<void> {
+	if (current.value) await saveWorkspace(current.value.name);
+}
+
+/** Leaves the workspace: the tabs stay open, the tab bar no longer names it. */
+function leaveWorkspace(): void {
+	currentId.value = null;
 }
 
 export function useWorkspaces() {
-	return { workspaces, loadWorkspaces, saveWorkspace, openWorkspace, renameWorkspace, deleteWorkspace };
+	return { workspaces, current, dirty, loadWorkspaces, saveWorkspace, openWorkspace, renameWorkspace, deleteWorkspace, reorderWorkspaces, updateCurrent, leaveWorkspace };
 }

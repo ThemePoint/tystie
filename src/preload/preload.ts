@@ -10,6 +10,7 @@ import type { QueryBookEntry, QueryBookInput } from '../shared/queryBook';
 import type { CopilotChatSnapshot, CopilotChatSummary, CopilotContext, CopilotEvent, CopilotProvider, CopilotSettingsPatch, CopilotSettingsView, CopilotTestResult, CopilotUiResult } from '../shared/copilot';
 import type { DesignRequest, DesignResponse } from '../shared/tableDesign';
 import type { CascadeRequest, CascadeResponse } from '../shared/rowCascade';
+import { CLI_TOOLS_IPC, type CliTool, type CliToolInfo } from '../shared/cliTools';
 import { BACKUP_IPC, type BackupEvent, type BackupFileInfo, type BackupRequest, type CommandPreview, type DumpTool, type JobStarted, type RestoreRequest, type ToolInfo } from '../shared/backup';
 import type { MongoAdminRequest, MongoAdminResponse } from '../shared/mongoAdmin';
 import type { QueueAction, QueueStatus, SchedulerRequest, SchedulerResponse, QueueMetrics, LimitsRequest, JobLookup } from '../shared/bullmq';
@@ -87,6 +88,8 @@ import {
 const api = {
 	app: {
 		info: (): Promise<AppInfo> => ipcRenderer.invoke(IPC.APP_INFO),
+		/** `process.platform`, known at once (title bar, shortcut labels); see renderer/platform.ts. */
+		platform: process.platform,
 		/** Brotli in Node's zlib: the renderer's (De)CompressionStream has no Brotli. */
 		brotli: (mode: 'compress' | 'decompress', data: Uint8Array): Promise<Uint8Array> => ipcRenderer.invoke(IPC.APP_BROTLI, mode, data),
 	},
@@ -277,6 +280,8 @@ const api = {
 		save: (input: WorkspaceInput): Promise<Workspace[]> => ipcRenderer.invoke(IPC.WORKSPACE_SAVE, input),
 		rename: (id: string, name: string): Promise<Workspace[]> => ipcRenderer.invoke(IPC.WORKSPACE_RENAME, id, name),
 		remove: (id: string): Promise<Workspace[]> => ipcRenderer.invoke(IPC.WORKSPACE_DELETE, id),
+		/** Puts the workspaces in this order (Manage workspaces). */
+		reorder: (ids: string[]): Promise<Workspace[]> => ipcRenderer.invoke(IPC.WORKSPACE_REORDER, ids),
 	},
 	/** Transactions a console holds open on protected environments (see shared/transactions). */
 	transactions: {
@@ -350,6 +355,11 @@ const api = {
 		kubeSecrets: (context: string, namespace: string): Promise<KubeSecretInfo[]> => ipcRenderer.invoke(IPC.KUBE_SECRETS, context, namespace),
 		/** Pods a label selector matches, ready ones first. */
 		kubeSelect: (context: string, namespace: string, selector: string): Promise<KubeSelection> => ipcRenderer.invoke(IPC.KUBE_SELECT, context, namespace, selector),
+	},
+	/** kubectl, aws, gcloud, az, … for the tunnels and the cloud import (see shared/cliTools). `fresh`: ask the versions again. */
+	cliTools: {
+		list: (fresh: boolean = false): Promise<CliToolInfo[]> => ipcRenderer.invoke(CLI_TOOLS_IPC.LIST, fresh),
+		pick: (tool: CliTool): Promise<string | null> => ipcRenderer.invoke(CLI_TOOLS_IPC.PICK, tool),
 	},
 	/** Backup and restore with the databases' own tools (see shared/backup). */
 	backup: {

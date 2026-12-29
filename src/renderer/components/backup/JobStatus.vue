@@ -5,6 +5,7 @@
 	import type { BackupEvent } from '../../../shared/backup';
 	import { formatBytes } from '../../format';
 	import { formatElapsed } from './useBackupJob';
+	import { platformText } from '../../keys';
 
 	/** Progress of a running job, then how it ended. */
 	const props = defineProps<{ progress: Extract<BackupEvent, { type: 'progress' }> | null; end: Extract<BackupEvent, { type: 'end' }> | null; kind: 'backup' | 'restore' }>();
@@ -49,7 +50,7 @@
 			<div v-if="end.status === 'done'" class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
 				<CircleCheck class="size-3.5 shrink-0" />
 				<span class="min-w-0 flex-1">{{ kind === 'backup' ? t('backup.doneBackup', { size: formatBytes(end.size ?? 0), time: formatElapsed(end.elapsedMs) }) : t('backup.doneRestore', { time: formatElapsed(end.elapsedMs) }) }}</span>
-				<button v-if="end.file" type="button" class="inline-flex shrink-0 items-center gap-1 text-emerald-800 hover:text-emerald-950" @click="reveal"><FolderOpen class="size-3.5" /> {{ t('backup.reveal') }}</button>
+				<button v-if="end.file" type="button" class="inline-flex shrink-0 items-center gap-1 text-emerald-800 hover:text-emerald-950" @click="reveal"><FolderOpen class="size-3.5" /> {{ platformText('backup.reveal', 'reveal') }}</button>
 			</div>
 			<p v-else-if="end.status === 'cancelled'" class="text-xs text-zinc-500">{{ t('backup.cancelled') }}</p>
 			<div v-else class="flex flex-col gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">

@@ -12,6 +12,9 @@
 	import SsmFields from './SsmFields.vue';
 	import IapFields from './IapFields.vue';
 	import RelayFields from './RelayFields.vue';
+	import MissingToolsNote from '../../settings/MissingToolsNote.vue';
+	import { missingToolIn, PROXY_TOOLS } from '../../../../shared/cliTools';
+	import { useCliTools } from '../../../composables/useCliTools';
 
 	/**
 	 * Proxy in front of a connection: `kubectl port-forward` to something in a cluster. For host
@@ -26,6 +29,13 @@
 
 	/** Why the SSH tunnel is not offered here, if it is not. */
 	const sshWhy = computed(() => (cloudSql.value ? 'cloud' : sshUnsupported(form.engine)));
+	// Which tunnel CLIs are there: marked, never blocking (saving stays allowed).
+	const cli = useCliTools();
+	void cli.refresh();
+	const missingText = (value: string): string => {
+		const missing = cli.missingOf(PROXY_TOOLS[value]);
+		return missing.length ? t('cliTools.missing', { tools: missing.join(t('cliTools.and')) }, missing.length) : '';
+	};
 	const kindOptions = computed(() => {
 		const unavailable = sshWhy.value ? t('connectionDialog.ssh.notSupported') : '';
 		const tunnel = t('transports.groups.tunnel');
@@ -34,9 +44,9 @@
 		return [
 			{ value: 'none' as const, label: t('connectionDialog.proxy.none') },
 			{ value: 'ssh' as const, label: t('connectionDialog.proxy.ssh'), detail: unavailable, group: tunnel },
-			{ value: 'kubectl' as const, label: t('connectionDialog.proxy.kubectl'), group: tunnel },
-			{ value: 'ssm' as const, label: t('transports.kinds.ssm'), detail: unavailable, group: cloud },
-			{ value: 'iap' as const, label: t('transports.kinds.iap'), detail: unavailable, group: cloud },
+			{ value: 'kubectl' as const, label: t('connectionDialog.proxy.kubectl'), detail: missingText('kubectl'), group: tunnel },
+			{ value: 'ssm' as const, label: t('transports.kinds.ssm'), detail: unavailable || missingText('ssm'), group: cloud },
+			{ value: 'iap' as const, label: t('transports.kinds.iap'), detail: unavailable || missingText('iap'), group: cloud },
 			{ value: 'socks5' as const, label: t('transports.kinds.socks5'), detail: unavailable, group: relay },
 			{ value: 'http' as const, label: t('transports.kinds.http'), detail: unavailable, group: relay },
 		];
@@ -49,6 +59,8 @@
 			proxy.kind = value;
 		},
 	});
+	/** Tools the chosen tunnel needs and that are missing (not for SSM / IAP where they do not apply anyway). */
+	const missingTools = computed(() => (sshWhy.value && proxy.kind !== 'kubectl' ? [] : cli.missingOf(PROXY_TOOLS[proxy.kind])));
 	/** SSM, IAP, SOCKS5 or HTTP: forwards to the host and port of the Connection tab, like SSH. */
 	const hostTunnel = computed(() => proxy.kind === 'ssm' || proxy.kind === 'iap' || proxy.kind === 'socks5' || proxy.kind === 'http');
 	/** kubectl port-forward is the chosen proxy. */
@@ -307,6 +319,7 @@
 			<p v-if="shown('proxyContext')" class="field-error">{{ shown('proxyContext') }}</p>
 		</div>
 	</div>
+	<MissingToolsNote :tools="missingTools" :hint="t('cliTools.saveAnyway', missingTools.length)" />
 	<div v-if="kubectl && cloudSql" class="grid grid-cols-2 gap-3">
 		<div>
 			<span class="field-label flex items-center justify-between">
@@ -429,5 +442,5 @@
 		<RotateCw class="mt-0.5 size-3.5 shrink-0" />
 		{{ t('connectionDialog.proxy.keepAlive') }}
 	</p>
-	<p v-if="kubectl && error" class="field-error -mt-2" data-selectable>{{ error }}</p>
+	<p v-if="kubectl && error && !missingTools.includes(missingToolIn(error)!)" class="field-error -mt-2" data-selectable>{{ error }}</p>
 </template>

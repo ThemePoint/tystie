@@ -1,5 +1,6 @@
 import { copyToClipboard } from '../../composables/useClipboard';
 import { useI18n } from 'vue-i18n';
+import { platformText } from '../../keys';
 import { ddlAvailable, type DdlAction } from '../../../shared/ddl';
 import { dialectOf, isBroker, isKafka, isNats, isObjectStorage, isSqlPlatform } from '../../../shared/platforms';
 import { kafkaNode } from '../../../shared/kafka';
@@ -429,7 +430,7 @@ export function useTreeMenus(connection: () => Connection, connectIfNeeded: () =
 				event,
 				[
 					{ id: 'open', label: t('explorer.tree.open'), icon: FileText },
-					{ id: 'reveal', label: t('query.reveal'), icon: FolderOpen },
+					{ id: 'reveal', label: platformText('query.reveal', 'reveal'), icon: FolderOpen },
 					{ id: 'copyPath', label: t('query.copyPath'), icon: Copy },
 					{ type: 'separator' },
 					{ id: 'forget', label: t('query.forget'), icon: X },

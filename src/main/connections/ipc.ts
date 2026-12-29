@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -71,6 +71,7 @@ import { checkKafkaRequest } from './kafkaRequest';
 import { checkCloudQueueRequest } from './cloudQueueRequest';
 import type { CloudQueueResponse } from '../../shared/cloudQueue';
 import { checkNatsRequest } from './natsRequest';
+import { expandHome } from '../platform';
 import type { NatsResponse } from '../../shared/nats';
 import type { KafkaResponse } from '../../shared/kafka';
 import { cleanTimeSeriesRequest, type TimeSeriesResponse } from '../../shared/timeseries';
@@ -268,7 +269,7 @@ export function registerConnectionsIpc(): void {
 		const filters = typeof kind === 'string' ? PICK_FILTERS[kind] : undefined;
 		if (!filters) throw new Error('Unknown kind of file');
 		const win = BrowserWindow.fromWebContents(e.sender);
-		const start = typeof current === 'string' && current.trim() ? current.trim().replace(/^~(?=\/|$)/, os.homedir()) : kind === 'sshKey' ? path.join(os.homedir(), '.ssh') : undefined;
+		const start = typeof current === 'string' && current.trim() ? expandHome(current.trim()) : kind === 'sshKey' ? path.join(os.homedir(), '.ssh') : undefined;
 		const options: Electron.OpenDialogOptions = {
 			properties: ['openFile', 'showHiddenFiles'],
 			...(start ? { defaultPath: start } : {}),
@@ -435,7 +436,7 @@ export function registerConnectionsIpc(): void {
 		return sessions.natsRequest(id, checkNatsRequest(request), {
 			// An object store's object: saved where the user says, under its own name by default.
 			async saveFile(name: string) {
-				const options = { defaultPath: path.join(os.homedir(), 'Downloads', path.basename(name)) };
+				const options = { defaultPath: path.join(app.getPath('downloads'), path.basename(name)) };
 				const picked = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
 				return picked.canceled || !picked.filePath ? null : picked.filePath;
 			},

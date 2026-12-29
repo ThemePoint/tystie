@@ -8,6 +8,7 @@
 	import UiSelect from './UiSelect.vue';
 	import UiDateTimeInput from './UiDateTimeInput.vue';
 	import UiNumberInput from './UiNumberInput.vue';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * PostgreSQL array editor: one row per element, each with the editor of the element type, NULL
@@ -189,7 +190,7 @@
 						<template v-if="variant === 'cell'">
 							<button type="button" class="h-7 rounded-md px-2.5 text-xs text-zinc-600 hover:bg-zinc-100" @click="emit('cancel')">{{ t('json.cancel') }}</button>
 							<button type="button" class="h-7 rounded-md bg-zinc-900 px-2.5 text-xs font-medium whitespace-nowrap text-white hover:bg-zinc-800 disabled:opacity-40" :disabled="invalid" @click="apply"
-								>{{ t('json.apply') }} <span class="ml-0.5 text-zinc-400">⌘↩</span></button
+								>{{ t('json.apply') }} <span class="ml-0.5 text-zinc-400">{{ shortcut('Mod-Enter') }}</span></button
 							>
 						</template>
 					</div>

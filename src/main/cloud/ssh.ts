@@ -6,6 +6,7 @@ import path from 'node:path';
 import ssh2, { type Client, type ConnectConfig, type ServerHostKeyAlgorithm } from 'ssh2';
 import type { HostKeyQuestion, SshAuthKind } from '../../shared/ipc';
 import { readSecretFile } from '../drivers/tls';
+import { isWindows } from '../platform';
 
 /**
  * A local port forwarded through an SSH jump host (like `ssh -L`): every connection to 127.0.0.1:port
@@ -113,7 +114,9 @@ function matchesHost(field: string, host: string, port: number): boolean {
 }
 
 async function knownKeys(host: string, port: number): Promise<KnownKey[]> {
-	const files = [path.join(os.homedir(), '.ssh', 'known_hosts'), path.join(os.homedir(), '.ssh', 'known_hosts2'), '/etc/ssh/ssh_known_hosts'];
+	// The system-wide file: /etc/ssh on macOS and Linux, %ProgramData%\ssh with Windows' OpenSSH.
+	const system = isWindows ? path.join(process.env.ProgramData ?? 'C:\\ProgramData', 'ssh', 'ssh_known_hosts') : '/etc/ssh/ssh_known_hosts';
+	const files = [path.join(os.homedir(), '.ssh', 'known_hosts'), path.join(os.homedir(), '.ssh', 'known_hosts2'), system];
 	const keys: KnownKey[] = [];
 	for (const file of files) {
 		const text = await readFile(file, 'utf8').catch(() => '');
@@ -187,7 +190,8 @@ function friendly(err: Error & { level?: string; code?: string }, o: SshTunnelOp
 async function authOf(o: SshTunnelOptions): Promise<Partial<ConnectConfig>> {
 	if (o.auth === 'password') return { password: o.password ?? '', tryKeyboard: true };
 	if (o.auth === 'agent') {
-		const agent = process.env.SSH_AUTH_SOCK;
+		// Windows: the OpenSSH agent service listens on a named pipe without setting SSH_AUTH_SOCK.
+		const agent = process.env.SSH_AUTH_SOCK || (isWindows ? '\\\\.\\pipe\\openssh-ssh-agent' : undefined);
 		if (!agent) throw new Error('No SSH agent found: SSH_AUTH_SOCK is not set. Start ssh-agent or choose a key file');
 		return { agent };
 	}

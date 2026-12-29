@@ -1,5 +1,5 @@
 <script setup lang="ts">
-	import { computed, onMounted, ref, watch, type Component } from 'vue';
+	import { computed, onMounted, provide, ref, watch, type Component } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { ArrowLeft, ChevronRight, Cloud, Database, FileJson, FileUp, Link, Loader2, LockOpen, Search, Server, SquareCode } from 'lucide-vue-next';
 	import type { ImportTarget } from '../../../shared/ipc';
@@ -8,6 +8,7 @@
 	import { isProtected, loadEnvironments } from '../../composables/useEnvironments';
 	import { useExplorer } from '../../composables/useExplorer';
 	import { useView } from '../../composables/useView';
+	import { LEAVE_FOR_SETTINGS } from '../../composables/useCliTools';
 	import { showToast } from '../../composables/useToast';
 	import { cleanError } from '../query/useStatementRunner';
 	import CloudImportStep from './CloudImportStep.vue';
@@ -26,6 +27,11 @@
 	const { t } = useI18n();
 	const explorer = useExplorer();
 	const dialog = ref<InstanceType<typeof UiDialog> | null>(null);
+	// The link to Settings → Tools (a missing cloud CLI) closes the dialog: nothing chosen there is lost.
+	provide(LEAVE_FOR_SETTINGS, async () => {
+		dialog.value?.close();
+		return true;
+	});
 
 	type Kind = 'jetbrains' | 'dbeaver' | 'pgadmin' | 'cloud' | 'tystie' | 'urls';
 	const KINDS: { id: Kind; icon: Component; tool?: ImportSource['tool'] }[] = [

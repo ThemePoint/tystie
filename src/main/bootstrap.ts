@@ -4,6 +4,7 @@ import { registerExportIpc } from './export/ipc';
 import { registerDataImportIpc } from './dataImport/ipc';
 import { registerCopilotIpc } from './copilot/ipc';
 import { registerBackupIpc } from './backup/ipc';
+import { registerCliToolsIpc } from './cloud/cliToolsIpc';
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import { IPC, type AppInfo } from '../shared/ipc';
 import { registerConnectionsIpc } from './connections/ipc';
@@ -75,6 +76,7 @@ export async function bootstrap(): Promise<void> {
 	registerDataImportIpc();
 	registerCopilotIpc();
 	registerBackupIpc();
+	registerCliToolsIpc();
 
 	createMainWindow();
 

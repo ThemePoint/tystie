@@ -309,6 +309,15 @@
 					<!-- Focusable as a whole (Tab lands on the selected row or the first one); arrow keys walk the rows. -->
 					<div v-show="showConnections" ref="tree" role="tree" tabindex="0" class="px-3 pb-3 outline-none" @focus="enterTree" @keydown="onTreeKeys" @dragleave="onTreeLeave">
 						<p v-if="search && visibleConnections.length === 0" class="px-2 py-3 text-xs text-zinc-400">{{ t('explorer.noMatches', { query: search }) }}</p>
+						<!-- Empty like Views and Snippets: the first one is created right here. -->
+						<button
+							v-else-if="!connections.length"
+							type="button"
+							class="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-zinc-400 transition-colors hover:bg-zinc-200/50 hover:text-zinc-700"
+							@click="openConnectionDialog()"
+						>
+							<Plus class="size-3.5 shrink-0" />{{ t('explorer.newConnectionEllipsis') }}
+						</button>
 						<template v-for="group in groupedConnections" :key="group.category?.id ?? 'uncategorized'">
 							<div
 								v-if="activeCategory === 'all' || activeCategory === 'favorites'"

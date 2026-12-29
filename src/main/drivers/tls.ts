@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
 import type { ConnectionOptions } from 'node:tls';
 import type { TlsMode, TlsSettings } from '../../shared/ipc';
 import type { Endpoint } from './types';
+import { expandHome } from '../platform';
 
 /**
  * A connection's SSL/TLS settings, ready for the drivers: the files are read once when connecting, so
@@ -20,8 +19,8 @@ export interface LoadedTls {
 	caFile?: string;
 }
 
-/** `~/…` as the shell would read it. */
-export const expandHome = (file: string): string => (file === '~' ? os.homedir() : file.startsWith('~/') ? path.join(os.homedir(), file.slice(2)) : file);
+/** `~/…` as the shell would read it (on Windows also `~\…`), see platform.ts. */
+export { expandHome };
 
 /** Reads a certificate or key file; the error says which file and why, never its content. */
 export async function readSecretFile(file: string, what: string): Promise<Buffer> {

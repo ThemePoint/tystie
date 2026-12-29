@@ -10,6 +10,7 @@
 	import DocumentEditor from './DocumentEditor.vue';
 	import { dialectOf } from '../../../shared/platforms';
 	import { FIELD_KINDS, compose, draftOf, idDraft, idLabelOf, keyProblem, literalOf, newDraft, newObjectId, retype, type FieldDraft, type FieldKind } from './docFields';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * One document to read and edit: field by field (an input per BSON type, nested values as mongosh
@@ -182,7 +183,9 @@
 			<div class="flex items-center justify-end gap-2">
 				<button v-if="doc" type="button" class="action" :disabled="!dirty" @click="reset">{{ t('documents.panel.discard') }}</button>
 				<button v-else type="button" class="action" @click="emit('close')">{{ t('queue.cancel') }}</button>
-				<button type="button" class="submit" :disabled="!dirty || !valid || busy" @click="save">{{ t(doc ? 'documents.save' : 'documents.add') }} <kbd class="font-sans text-[11px] opacity-60">⌘↩</kbd></button>
+				<button type="button" class="submit" :disabled="!dirty || !valid || busy" @click="save"
+					>{{ t(doc ? 'documents.save' : 'documents.add') }} <kbd class="font-sans text-[11px] opacity-60">{{ shortcut('Mod-Enter') }}</kbd></button
+				>
 			</div>
 		</footer>
 	</div>

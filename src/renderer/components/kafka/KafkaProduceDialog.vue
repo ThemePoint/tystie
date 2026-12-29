@@ -9,6 +9,7 @@
 	import UiCheckbox from '../ui/UiCheckbox.vue';
 	import UiDialog from '../ui/UiDialog.vue';
 	import UiSelect from '../ui/UiSelect.vue';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * Writes one message to a topic: key (optional, picks the partition unless one is chosen), value
@@ -113,7 +114,9 @@
 			<p v-if="error" class="field-error">{{ error }}</p>
 		</form>
 		<template #footer>
-			<span class="mr-auto text-xs text-zinc-400"><kbd class="font-mono">⌘↵</kbd> {{ t('kafka.produce.send') }}</span>
+			<span class="mr-auto text-xs text-zinc-400"
+				><kbd class="font-mono">{{ shortcut('Mod-Return') }}</kbd> {{ t('kafka.produce.send') }}</span
+			>
 			<button type="button" class="btn-secondary" @click="dialog?.close()">{{ t('kafka.cancel') }}</button>
 			<button type="button" class="btn-primary" :disabled="busy || !!valueError" @click="send">{{ busy ? t('kafka.produce.sending') : t('kafka.produce.send') }}</button>
 		</template>

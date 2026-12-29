@@ -11,6 +11,7 @@
 	import ValueDecoder from './ValueDecoder.vue';
 	import { decodable } from './valueFormats';
 	import { redisTypeLabel, redisTypeTone, ttlText } from './redisFormat';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * One Redis key: name, type, TTL, size, and its content in an editor that fits the type: a text for
@@ -305,7 +306,9 @@
 				<textarea v-model="text" class="input min-h-40 flex-1 resize-none py-2 font-mono leading-relaxed" spellcheck="false" :readonly="!writable" @keydown.meta.enter.prevent="textDirty && saveText()" />
 				<div v-if="writable && textDirty" class="flex items-center justify-end gap-2">
 					<button type="button" class="action" @click="text = original">{{ t('redis.discard') }}</button>
-					<button type="button" class="submit" :disabled="busy" @click="saveText">{{ t('redis.save') }} <kbd class="font-sans text-[11px] text-zinc-400">⌘↩</kbd></button>
+					<button type="button" class="submit" :disabled="busy" @click="saveText"
+						>{{ t('redis.save') }} <kbd class="font-sans text-[11px] text-zinc-400">{{ shortcut('Mod-Enter') }}</kbd></button
+					>
 				</div>
 				<ValueDecoder v-if="value.content.kind === 'string' && decodable(original)" :value="original" :editable="writable" @save="saveDecoded" />
 			</div>

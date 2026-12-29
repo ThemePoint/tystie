@@ -5,6 +5,7 @@ const queryBookDe: typeof queryBookEn = {
 	section: 'Snippets',
 	sectionHint: 'Gespeicherte Abfragen und Textbausteine, für alle Connections',
 	new: 'Neues Snippet',
+	newEllipsis: 'Neues Snippet …',
 	empty: 'Noch keine Snippets.',
 	emptyHint: 'Speichere eine Abfrage aus einer Konsole mit ⇧⌘B oder aus dem Verlauf.',
 	noMatch: 'Keine passenden Snippets.',

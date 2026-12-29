@@ -4,18 +4,19 @@ import { access, readdir, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { DUMP_TOOLS, majorOf, type DumpTool, type ToolInfo, type ToolPaths } from '../../shared/backup';
-import { expandHome } from '../drivers/tls';
+import { expandHome, isLinux, isWindows } from '../platform';
 
 /**
  * Finds pg_dump, mysqldump, mongodump and friends. An app started from the Dock gets a short PATH, so
  * besides PATH the usual install places are searched: Homebrew (also its keg-only formulas such as
- * libpq or postgresql@16), Postgres.app, the MySQL installer and the MongoDB database tools.
+ * libpq or postgresql@16), Postgres.app, the MySQL installer and the MongoDB database tools. Windows:
+ * the installers' folders in Program Files, winget, scoop and Chocolatey. Linux: the distributions'
+ * folders (Debian's /usr/lib/postgresql/<v>, the PGDG packages' /usr/pgsql-<v>) and Linuxbrew.
  */
 
-const isWindows = process.platform === 'win32';
 const exe = (name: string): string => (isWindows ? `${name}.exe` : name);
 
-/** Names a tool can go by: MariaDB ships mariadb-dump and mariadb next to (or instead of) the MySQL names. */
+/** Names a tool can go by: MariaDB ships mariadb-dump and mariadb next to (or instead of) the MySQL names (Windows: mariadb-dump.exe, mariadb.exe). */
 const ALIASES: Partial<Record<DumpTool, string[]>> = { mysqldump: ['mysqldump', 'mariadb-dump'], mysql: ['mysql', 'mariadb'] };
 const namesOf = (tool: DumpTool): string[] => ALIASES[tool] ?? [tool];
 
@@ -34,7 +35,9 @@ async function listDir(dir: string): Promise<string[]> {
 async function searchDirs(): Promise<string[]> {
 	const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
 	if (!isWindows) {
-		for (const prefix of ['/opt/homebrew', '/usr/local']) {
+		// Linux: Linuxbrew first, it is what the user installed on purpose.
+		const prefixes = isLinux ? ['/home/linuxbrew/.linuxbrew', path.join(os.homedir(), '.linuxbrew'), '/opt/homebrew', '/usr/local'] : ['/opt/homebrew', '/usr/local'];
+		for (const prefix of prefixes) {
 			dirs.push(`${prefix}/bin`);
 			for (const name of (await listDir(`${prefix}/opt`)).filter(n => KEGS.test(n))) dirs.push(`${prefix}/opt/${name}/bin`);
 		}
@@ -42,12 +45,19 @@ async function searchDirs(): Promise<string[]> {
 		for (const v of await listDir(pgApp)) dirs.push(`${pgApp}/${v}/bin`);
 		dirs.push('/usr/local/mysql/bin', '/usr/bin', '/usr/local/pgsql/bin');
 		for (const v of await listDir('/usr/lib/postgresql')) dirs.push(`/usr/lib/postgresql/${v}/bin`);
+		// PostgreSQL's own RPMs (Fedora, RHEL): /usr/pgsql-17/bin.
+		if (isLinux) for (const name of (await listDir('/usr')).filter(n => /^pgsql-\d+(\.\d+)?$/.test(n))) dirs.push(`/usr/${name}/bin`);
 	} else {
 		const pf = process.env.ProgramFiles ?? 'C:\\Program Files';
 		for (const v of await listDir(path.join(pf, 'PostgreSQL'))) dirs.push(path.join(pf, 'PostgreSQL', v, 'bin'));
 		for (const v of await listDir(path.join(pf, 'MySQL'))) dirs.push(path.join(pf, 'MySQL', v, 'bin'));
 		for (const v of await listDir(path.join(pf, 'MariaDB'))) dirs.push(path.join(pf, 'MariaDB', v, 'bin'));
 		for (const v of await listDir(path.join(pf, 'MongoDB', 'Tools'))) dirs.push(path.join(pf, 'MongoDB', 'Tools', v, 'bin'));
+		// MySQL Shell's folder (`MySQL Shell 8.4`) has its own bin, already covered by MySQL\<v>\bin above.
+		const env = process.env;
+		if (env.LOCALAPPDATA) dirs.push(path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'));
+		if (env.USERPROFILE) dirs.push(path.join(env.USERPROFILE, 'scoop', 'shims'));
+		if (env.ProgramData) dirs.push(path.join(env.ProgramData, 'chocolatey', 'bin'));
 	}
 	return [...new Set(dirs)];
 }

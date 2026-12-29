@@ -8,6 +8,7 @@ import resultsEn from './results.en';
 import pagingEn from './paging.en';
 import paletteEn from './palette.en';
 import backupEn from './backup.en';
+import cliToolsEn from './cliTools.en';
 import paramsEn from './params.en';
 import queryToolsEn from './queryTools.en';
 import tableDesignMoreEn from './tableDesignMore.en';
@@ -22,6 +23,7 @@ import cloudQueueEn from './cloudQueue.en';
 import timeseriesEn from './timeseries.en';
 import natsEn from './nats.en';
 import transportsEn from './transports.en';
+import platformEn from './platform.en';
 // Source of truth for all UI texts. Other locales are typed against this file,
 // so a missing key in e.g. de.ts is a type error.
 const en = {
@@ -167,7 +169,7 @@ const en = {
 			logs: 'Logs',
 			tools: 'Tools',
 		},
-		tools: { subtitle: backupEn.settings.subtitle },
+		tools: { subtitle: cliToolsEn.subtitle },
 		transfer: {
 			subtitle: 'Bring connections over from other tools or save them to a file.',
 			import: 'Import',
@@ -759,6 +761,7 @@ const en = {
 		withCount: '{name} ({n})',
 		connections: 'Connections',
 		newConnection: 'New connection',
+		newConnectionEllipsis: 'New connection …',
 		filter: 'Filter connections',
 		filterAllPlatforms: 'All platforms',
 		filterConnected: 'Connected only',
@@ -2572,6 +2575,8 @@ const en = {
 	workspaces: workspacesEn,
 	/** Backup and restore with dump tools: own file, see backup.en.ts. */
 	backup: backupEn,
+	/** Cloud and tunnel CLIs (kubectl, aws, gcloud, az): own file, see cliTools.en.ts. */
+	cliTools: cliToolsEn,
 	params: paramsEn,
 	/** Copilot explanations and the quick chart of a console: own file, see queryTools.en.ts. */
 	queryTools: queryToolsEn,
@@ -2595,6 +2600,8 @@ const en = {
 	/** The NATS dashboard: own file, see nats.en.ts. */
 	nats: natsEn,
 	transports: transportsEn,
+	/** Windows and Linux variants of a few texts: own file, see platform.en.ts. */
+	platform: platformEn,
 };
 
 export default en;

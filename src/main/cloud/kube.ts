@@ -1,6 +1,8 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import type { KubeNamespaces, KubePort, KubeProxyRoute, KubeSecretInfo, KubeSecretRef, KubeSelection, KubeTarget } from '../../shared/ipc';
-import { toolEnv } from './toolEnv';
+import { missingToolMessage } from '../../shared/cliTools';
+import { toolCommand, toolEnv } from './toolEnv';
+import { commandInvocation, platform } from '../platform';
 
 /**
  * Cloud SQL instances with only a private IP can be reached through a Cloud SQL Auth Proxy that runs
@@ -15,9 +17,16 @@ const FORWARD_TIMEOUT_MS = 20_000;
 
 function kubectl(args: string[], timeout: number = CONTEXT_TIMEOUT_MS): Promise<string> {
 	return new Promise((resolve, reject) => {
-		execFile('kubectl', args, { timeout, maxBuffer: 64 * 1024 * 1024, env: toolEnv() }, (err, stdout, stderr) => {
+		let run: ReturnType<typeof commandInvocation>;
+		try {
+			// A kubectl.cmd on Windows runs through cmd.exe with checked arguments (see platform.ts).
+			run = commandInvocation(toolCommand('kubectl'), args);
+		} catch (err) {
+			return reject(err as Error);
+		}
+		execFile(run.file, run.args, { timeout, maxBuffer: 64 * 1024 * 1024, env: toolEnv(), windowsHide: true, windowsVerbatimArguments: run.windowsVerbatimArguments }, (err, stdout, stderr) => {
 			if (!err) return resolve(stdout);
-			if ((err as NodeJS.ErrnoException).code === 'ENOENT') return reject(new Error('kubectl is not installed or not on the PATH'));
+			if ((err as NodeJS.ErrnoException).code === 'ENOENT') return reject(new Error(missingToolMessage('kubectl', platform)));
 			reject(new Error(err.killed ? 'kubectl did not answer in time' : (stderr || err.message).trim().split('\n').pop()));
 		});
 	});
@@ -267,9 +276,17 @@ export async function podServes(context: string, namespace: string, target: stri
 /** One `kubectl port-forward` run; resolves with the local port once it accepts connections. */
 function forwardOnce(forward: Forward, target: string, localPort: number | undefined, signal?: AbortSignal): Promise<{ port: number; proc: ChildProcess; ended: Promise<string> }> {
 	return new Promise((resolve, reject) => {
-		const proc = spawn('kubectl', ['--context', forward.context, '-n', forward.namespace, 'port-forward', '--address', '127.0.0.1', target, `${localPort ?? ''}:${forward.port}`], {
+		let run: ReturnType<typeof commandInvocation>;
+		try {
+			run = commandInvocation(toolCommand('kubectl'), ['--context', forward.context, '-n', forward.namespace, 'port-forward', '--address', '127.0.0.1', target, `${localPort ?? ''}:${forward.port}`]);
+		} catch (err) {
+			return reject(err as Error);
+		}
+		const proc = spawn(run.file, run.args, {
 			stdio: ['ignore', 'pipe', 'pipe'],
 			env: toolEnv(),
+			windowsHide: true,
+			windowsVerbatimArguments: run.windowsVerbatimArguments,
 		});
 		let stderr = '';
 		let settled = false;
@@ -301,7 +318,7 @@ function forwardOnce(forward: Forward, target: string, localPort: number | undef
 			// A broken connection to the pod is only reported here; kubectl keeps running but forwards nothing any more.
 			if (settled && /lost connection to pod|error forwarding port|an error occurred forwarding/i.test(chunk.toString())) proc.kill();
 		});
-		proc.on('error', (err: NodeJS.ErrnoException) => fail(err.code === 'ENOENT' ? 'kubectl is not installed or not on the PATH' : err.message));
+		proc.on('error', (err: NodeJS.ErrnoException) => fail(err.code === 'ENOENT' ? missingToolMessage('kubectl', platform) : err.message));
 		proc.on('exit', code => {
 			const line = lastLine();
 			endedWith(line || `code ${code}`);

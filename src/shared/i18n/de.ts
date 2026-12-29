@@ -8,6 +8,7 @@ import resultsDe from './results.de';
 import pagingDe from './paging.de';
 import paletteDe from './palette.de';
 import backupDe from './backup.de';
+import cliToolsDe from './cliTools.de';
 import paramsDe from './params.de';
 import queryToolsDe from './queryTools.de';
 import tableDesignMoreDe from './tableDesignMore.de';
@@ -22,6 +23,7 @@ import cloudQueueDe from './cloudQueue.de';
 import timeseriesDe from './timeseries.de';
 import natsDe from './nats.de';
 import transportsDe from './transports.de';
+import platformDe from './platform.de';
 import type en from './en';
 
 const de: typeof en = {
@@ -167,7 +169,7 @@ const de: typeof en = {
 			logs: 'Logs',
 			tools: 'Werkzeuge',
 		},
-		tools: { subtitle: backupDe.settings.subtitle },
+		tools: { subtitle: cliToolsDe.subtitle },
 		transfer: {
 			subtitle: 'Connections aus anderen Tools übernehmen oder als Datei sichern.',
 			import: 'Importieren',
@@ -759,6 +761,7 @@ const de: typeof en = {
 		withCount: '{name} ({n})',
 		connections: 'Connections',
 		newConnection: 'Neue Connection',
+		newConnectionEllipsis: 'Neue Connection …',
 		filter: 'Connections filtern',
 		filterAllPlatforms: 'Alle Plattformen',
 		filterConnected: 'Nur verbundene',
@@ -2572,6 +2575,8 @@ const de: typeof en = {
 	workspaces: workspacesDe,
 	/** Backup and restore with dump tools: own file, see backup.de.ts. */
 	backup: backupDe,
+	/** Cloud and tunnel CLIs (kubectl, aws, gcloud, az): own file, see cliTools.de.ts. */
+	cliTools: cliToolsDe,
 	params: paramsDe,
 	/** Copilot explanations and the quick chart of a console: own file, see queryTools.de.ts. */
 	queryTools: queryToolsDe,
@@ -2594,6 +2599,8 @@ const de: typeof en = {
 	/** The NATS dashboard: own file, see nats.de.ts. */
 	nats: natsDe,
 	transports: transportsDe,
+	/** Windows and Linux variants of a few texts: own file, see platform.de.ts. */
+	platform: platformDe,
 };
 
 export default de;

@@ -9,6 +9,7 @@
 	import { usePalette } from '../palette/usePalette';
 	import EngineBadge from '../ui/EngineBadge.vue';
 	import EnvironmentBadge from '../ui/EnvironmentBadge.vue';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * The workspace before a connection is picked: the connections to open right here (connected
@@ -66,7 +67,10 @@
 					<button type="button" class="quiet" @click="openConnectionDialog()"><Plus class="size-3.5" />{{ t('explorer.newConnection') }}</button>
 					<button type="button" class="quiet" @click="openImportDialog()"><Import class="size-3.5" />{{ t('import.short') }}</button>
 					<button type="button" class="quiet" @click="nameDialog = { mode: 'new' }"><LayoutDashboard class="size-3.5" />{{ t('boards.newShort') }}</button>
-					<button type="button" class="ml-auto flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-600" :title="t('palette.open')" @click="palette.show()"><kbd class="keycap">⌘K</kbd>{{ t('empty.search') }}</button>
+					<button type="button" class="ml-auto flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-600" :title="t('palette.open')" @click="palette.show()"
+						><kbd class="keycap">{{ shortcut('Mod-k') }}</kbd
+						>{{ t('empty.search') }}</button
+					>
 				</div>
 			</template>
 

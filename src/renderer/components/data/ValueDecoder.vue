@@ -7,6 +7,7 @@
 	import DocumentEditor from './DocumentEditor.vue';
 	import { decode, VALUE_FORMATS, type Decoded, type ValueFormat } from './valueFormats';
 	import { encode, writable } from './valueEncode';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * A serialized or binary value, read as a format (detected, or picked), below the field.
@@ -88,7 +89,7 @@
 			<div class="flex items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 text-[11px] text-zinc-500">
 				<span class="mr-auto truncate">{{ t('data.decode.writesAs', { format: detected }) }}</span>
 				<button type="button" class="rounded px-2 py-1 hover:bg-zinc-200/60 hover:text-zinc-900" @click="editing = false">{{ t('data.decode.cancel') }}</button>
-				<button type="button" class="shrink-0 rounded bg-zinc-900 px-2 py-1 font-medium text-white hover:bg-zinc-700" title="⌘↩" @click="save">{{ t('data.decode.save') }}</button>
+				<button type="button" class="shrink-0 rounded bg-zinc-900 px-2 py-1 font-medium text-white hover:bg-zinc-700" :title="shortcut('Mod-Enter')" @click="save">{{ t('data.decode.save') }}</button>
 			</div>
 		</template>
 		<UiCodeView v-else-if="decoded" :text="decoded.text" :language="decoded.language" fit :max-height="360" />

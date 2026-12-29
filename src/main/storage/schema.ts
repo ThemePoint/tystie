@@ -40,6 +40,7 @@ import { QUERY_BOOK_MAX } from '../../shared/queryBook';
 import { IDENT_MAX, IDENT_PARAM_TYPES, PARAM_TYPES } from '../../shared/sqlParams';
 import { paramSpecsSchema } from './queryBookSchema';
 import { DUMP_TOOLS } from '../../shared/backup';
+import { CLI_TOOLS } from '../../shared/cliTools';
 import { ESTIMATE_MODES, ROW_THRESHOLD_MAX } from '../../shared/writeSafety';
 
 /**
@@ -282,7 +283,7 @@ export const preferencesSchema = z.object({
 		.refine((n): n is AutoLockMinutes => (AUTO_LOCK_MINUTES as readonly number[]).includes(n))
 		.default(15),
 	lockOnSleep: z.boolean().default(true),
-	toolPaths: z.partialRecord(z.enum(DUMP_TOOLS), z.string().max(1024)).optional(),
+	toolPaths: z.partialRecord(z.enum([...DUMP_TOOLS, ...CLI_TOOLS]), z.string().max(1024)).optional(),
 	// A damaged value falls back to the defaults instead of resetting every preference.
 	writeSafety: z
 		.object({ confirmUnfiltered: z.boolean(), estimate: z.enum(ESTIMATE_MODES), rowThreshold: z.number().int().min(1).max(ROW_THRESHOLD_MAX), protectedTransactions: z.boolean() })

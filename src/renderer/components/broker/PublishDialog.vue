@@ -9,6 +9,7 @@
 	import UiCheckbox from '../ui/UiCheckbox.vue';
 	import UiDialog from '../ui/UiDialog.vue';
 	import UiSelect from '../ui/UiSelect.vue';
+	import { shortcut } from '../../keys';
 
 	/**
 	 * Sends one message: to an exchange with a routing key, or (exchange '') straight into a queue
@@ -128,7 +129,9 @@
 			<p v-if="error" class="field-error">{{ error }}</p>
 		</form>
 		<template #footer>
-			<span class="mr-auto text-xs text-zinc-400"><kbd class="font-mono">⌘↵</kbd> {{ t('broker.publish.send') }}</span>
+			<span class="mr-auto text-xs text-zinc-400"
+				><kbd class="font-mono">{{ shortcut('Mod-Return') }}</kbd> {{ t('broker.publish.send') }}</span
+			>
 			<button type="button" class="btn-secondary" @click="dialog?.close()">{{ t('broker.cancel') }}</button>
 			<button type="button" class="btn-primary" :disabled="busy || !!bodyError || (!direct && !ignoresKey && !routingKey && exchangeType === 'direct')" @click="send">{{ busy ? t('broker.publish.sending') : t('broker.publish.send') }}</button>
 		</template>
