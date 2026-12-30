@@ -12,7 +12,8 @@
 	const cell = (value: string | number | null): string => (value === null || value === '' ? '–' : typeof value === 'number' ? formatCount(value) : value);
 	/** Health states read at a glance. */
 	const tone = (column: string, value: string | number | null): string => {
-		if (column === 'status' || column === 'role' || column === 'state') return value === 'critical' || value === 'failed' || value === 'crashing' || value === 'down' ? 'text-rose-700' : value === 'warning' || value === 'leaving' || value === 'recovering' ? 'text-amber-700' : 'text-zinc-700';
+		if (column === 'status' || column === 'role' || column === 'state')
+			return value === 'critical' || value === 'failed' || value === 'crashing' || value === 'down' ? 'text-rose-700' : value === 'warning' || value === 'leaving' || value === 'recovering' ? 'text-amber-700' : 'text-zinc-700';
 		if (column === 'critical' && typeof value === 'number' && value > 0) return 'text-rose-700 font-medium';
 		if (column === 'warning' && typeof value === 'number' && value > 0) return 'text-amber-700';
 		return 'text-zinc-700';

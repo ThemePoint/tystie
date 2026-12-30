@@ -22,7 +22,11 @@ export function sectionsFor(platform: PlatformId): SectionDef[] {
 			{ id: 'logs', icon: Logs },
 		];
 	// Bigtable: no sessions to list, its clusters are on the overview.
-	if (platform === 'bigtable') return [{ id: 'overview', icon: LayoutGrid }, { id: 'logs', icon: Logs }];
+	if (platform === 'bigtable')
+		return [
+			{ id: 'overview', icon: LayoutGrid },
+			{ id: 'logs', icon: Logs },
+		];
 	return [
 		{ id: 'overview', icon: LayoutGrid },
 		...(getPlatform(platform).kind === 'server' ? [{ id: 'activity' as const, icon: Activity }] : []),

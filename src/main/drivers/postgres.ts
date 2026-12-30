@@ -191,9 +191,7 @@ export function pgDriver(variant: PgVariant): Driver {
 				client = await connectClient();
 			}
 			// A product's own version query may be missing in older releases: then version() as everywhere.
-			const version = variant.versionSql
-				? await client.query<{ v: string }>(variant.versionSql).catch(() => client.query<{ v: string }>('select version() as v'))
-				: await client.query<{ v: string }>('select version() as v');
+			const version = variant.versionSql ? await client.query<{ v: string }>(variant.versionSql).catch(() => client.query<{ v: string }>('select version() as v')) : await client.query<{ v: string }>('select version() as v');
 			// Read-only connections: the server refuses writes too, not only tystie (where it can).
 			if (connection.readOnly && variant.readOnlySession) await client.query('set session characteristics as transaction read only');
 			else if (connection.readOnly) log.warn('Read-only: this server has no read-only sessions; only tystie blocks writes');
@@ -394,7 +392,13 @@ export function pgDriver(variant: PgVariant): Driver {
 								await client.query(`declare tystie_subscribe cursor for ${sql.trim().replace(/;\s*$/, '')}`);
 								const fetched = (await client.query({ text: `fetch ${Math.floor(maxRows) + 1} tystie_subscribe with (timeout = '${seconds}s')`, rowMode: 'array' })) as unknown as pg.QueryArrayResult;
 								await client.query('close tystie_subscribe').catch(() => undefined);
-								const result = queryResult(fetched.fields.map(f => f.name), fetched.rows, started, undefined, maxRows);
+								const result = queryResult(
+									fetched.fields.map(f => f.name),
+									fetched.rows,
+									started,
+									undefined,
+									maxRows,
+								);
 								return { ...result, notices: [`SUBSCRIBE read for ${seconds} s: the snapshot and the changes so far (mz_diff +1 added, -1 removed)`] };
 							} finally {
 								if (own) await client.query('commit').catch(() => client.query('rollback').catch(() => undefined));

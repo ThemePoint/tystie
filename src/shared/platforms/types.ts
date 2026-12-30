@@ -34,7 +34,42 @@ export interface UrlFormat {
  * The SQL a platform speaks: quoting, parameters, statement splitting, editor highlighting, DDL and
  * plans follow the dialect, so a PostgreSQL-compatible database (CockroachDB, Redshift, …) shares them.
  */
-export const SQL_DIALECTS = ['postgres', 'mysql', 'sqlserver', 'sqlite', 'clickhouse', 'duckdb', 'oracle', 'snowflake', 'bigquery', 'databricks', 'trino', 'mongodb', 'redis', 'cassandra', 'dynamodb', 'couchbase', 'cosmos', 'firestore', 'storage', 'broker', 'opensearch', 'kafka', 'cloudqueue', 'nats', 'cypher', 'influxdb', 'prometheus', 'loki', 'kvstore', 'hazelcast', 'ignite', 'vector', 'rest', 'bigtable'] as const;
+export const SQL_DIALECTS = [
+	'postgres',
+	'mysql',
+	'sqlserver',
+	'sqlite',
+	'clickhouse',
+	'duckdb',
+	'oracle',
+	'snowflake',
+	'bigquery',
+	'databricks',
+	'trino',
+	'mongodb',
+	'redis',
+	'cassandra',
+	'dynamodb',
+	'couchbase',
+	'cosmos',
+	'firestore',
+	'storage',
+	'broker',
+	'opensearch',
+	'kafka',
+	'cloudqueue',
+	'nats',
+	'cypher',
+	'influxdb',
+	'prometheus',
+	'loki',
+	'kvstore',
+	'hazelcast',
+	'ignite',
+	'vector',
+	'rest',
+	'bigtable',
+] as const;
 export type SqlDialect = (typeof SQL_DIALECTS)[number];
 
 /** Editor highlighting (CodeMirror's SQL dialects). */

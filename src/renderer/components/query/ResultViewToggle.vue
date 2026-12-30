@@ -14,7 +14,9 @@
 <template>
 	<!-- Two quiet icons like the footer's other tools; the shown view is marked like a pressed tool. -->
 	<div class="flex shrink-0 items-center gap-0.5" role="radiogroup" :aria-label="t('queryTools.chart.view')" data-testid="result-view">
-		<button v-if="result.logs" type="button" role="radio" class="segment" :aria-checked="view === 'logs'" :title="t('timeseries.logs.view')" data-testid="result-view-logs" @click="setChartView(docId, 'logs', result)"><ScrollText class="size-3.5" /></button>
+		<button v-if="result.logs" type="button" role="radio" class="segment" :aria-checked="view === 'logs'" :title="t('timeseries.logs.view')" data-testid="result-view-logs" @click="setChartView(docId, 'logs', result)"
+			><ScrollText class="size-3.5"
+		/></button>
 		<button type="button" role="radio" class="segment" :aria-checked="view === 'table'" :title="t('queryTools.chart.table')" @click="setChartView(docId, 'table', result)"><Sheet class="size-3.5" /></button>
 		<button type="button" role="radio" class="segment" :aria-checked="view === 'chart'" :title="t('queryTools.chart.chart')" data-testid="result-view-chart" @click="setChartView(docId, 'chart', result)"><ChartLine class="size-3.5" /></button>
 		<template v-if="result.graph">

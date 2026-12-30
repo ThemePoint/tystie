@@ -24,11 +24,7 @@ export const redpanda = {
 	url: { schemes: ['redpanda'], style: 'uri', hosts: ['.redpanda.com'] },
 	form: {
 		...kafka.form,
-		extraFields: [
-			...kafka.form.extraFields,
-			{ param: 'adminApi', label: 'adminApi', placeholder: 'http://localhost:9644' },
-			{ param: 'schemaRegistry', label: 'schemaRegistry', placeholder: 'http://localhost:8081' },
-		],
+		extraFields: [...kafka.form.extraFields, { param: 'adminApi', label: 'adminApi', placeholder: 'http://localhost:9644' }, { param: 'schemaRegistry', label: 'schemaRegistry', placeholder: 'http://localhost:8081' }],
 	},
 } as const satisfies ServerPlatform;
 

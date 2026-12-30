@@ -107,19 +107,21 @@
 		isKvStore(props.connection.engine)
 			? 'kvKeys'
 			: isObjectStorage(props.connection.engine)
-			? 'bucket'
-			: isBroker(props.connection.engine)
-				? 'broker'
-				: props.connection.engine === 'bullmq'
-					? 'queue'
-					: isRestEngine(props.connection.engine)
-					? REST_TABLE_WORD[props.connection.engine]
-					: ({ mongodb: 'collection', couchbase: 'collection', firestore: 'collection', cosmos: 'container', redis: 'keyGroup', opensearch: 'index', cypher: 'nodeLabel' }[dialectOf(props.connection.engine) as string] ?? 'table'),
+				? 'bucket'
+				: isBroker(props.connection.engine)
+					? 'broker'
+					: props.connection.engine === 'bullmq'
+						? 'queue'
+						: isRestEngine(props.connection.engine)
+							? REST_TABLE_WORD[props.connection.engine]
+							: ({ mongodb: 'collection', couchbase: 'collection', firestore: 'collection', cosmos: 'container', redis: 'keyGroup', opensearch: 'index', cypher: 'nodeLabel' }[dialectOf(props.connection.engine) as string] ?? 'table'),
 	);
 	// OpenSearch: indices, and aliases with data streams as its views.
 	// Neo4j: node labels, and relationship types as its views.
 	const folderLabel = (kind: string): string =>
-		t(`explorer.kinds.${kind === 'table' ? tableWord.value : kind === 'view' && isRestEngine(props.connection.engine) ? REST_VIEW_WORD[props.connection.engine] : kind === 'view' && tableWord.value === 'index' ? 'aliasOrStream' : kind === 'view' && tableWord.value === 'nodeLabel' ? 'relationshipType' : kind}`);
+		t(
+			`explorer.kinds.${kind === 'table' ? tableWord.value : kind === 'view' && isRestEngine(props.connection.engine) ? REST_VIEW_WORD[props.connection.engine] : kind === 'view' && tableWord.value === 'index' ? 'aliasOrStream' : kind === 'view' && tableWord.value === 'nodeLabel' ? 'relationshipType' : kind}`,
+		);
 	/** Kafka's folders: topics (Kafka's own ones apart) and consumer groups. */
 	const KAFKA_ICONS: Record<string, Component> = { kafkaTopic: Logs, internalTopic: Logs, consumerGroup: UsersRound };
 	/** SQS, Pub/Sub, Service Bus: topics and subscriptions (queues use the queue folder). */

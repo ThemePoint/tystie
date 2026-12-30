@@ -2,3 +2,10 @@ node_modules
 out
 .vite
 package-lock.json
+dist
+
+# Generated seed data and fixtures, kept as the tools that read them write them
+dev/databases/init/**/*.json
+dev/databases/init/**/*.yaml
+dev/databases/init/**/*.yml
+dev/databases/ssh/keys

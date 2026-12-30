@@ -2,8 +2,7 @@ import { Cassandra, MariaSQL, MSSQL, MySQL, PLSQL, PostgreSQL, SQLDialect, SQLit
 import { formatterOf, highlightOf, type HighlightDialect, type PlatformId } from '../../../shared/platforms';
 
 /** A dialect with the product's own words on top of its base (highlighted and completed as keywords). */
-const extend = (base: SQLDialect, keywords: string, types: string = ''): SQLDialect =>
-	SQLDialect.define({ ...base.spec, keywords: `${base.spec.keywords ?? ''} ${keywords}`, types: `${base.spec.types ?? ''} ${types}` });
+const extend = (base: SQLDialect, keywords: string, types: string = ''): SQLDialect => SQLDialect.define({ ...base.spec, keywords: `${base.spec.keywords ?? ''} ${keywords}`, types: `${base.spec.types ?? ''} ${types}` });
 
 /** QuestDB: time series (SAMPLE BY, LATEST ON, designated timestamps, partitions, WAL). */
 const QuestDB = extend(

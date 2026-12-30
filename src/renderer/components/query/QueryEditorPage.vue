@@ -176,7 +176,10 @@
 	const showSchemaPicker = computed(
 		() =>
 			!!props.queryConsole &&
-			((isSqlPlatform(props.connection.engine) && dialectOf(props.connection.engine) !== 'opensearch' && dialectOf(props.connection.engine) !== 'rest') || dialectOf(props.connection.engine) === 'cypher' || props.connection.engine === 'milvus' || props.connection.engine === 'chroma') &&
+			((isSqlPlatform(props.connection.engine) && dialectOf(props.connection.engine) !== 'opensearch' && dialectOf(props.connection.engine) !== 'rest') ||
+				dialectOf(props.connection.engine) === 'cypher' ||
+				props.connection.engine === 'milvus' ||
+				props.connection.engine === 'chroma') &&
 			(!!consoleSchema.value || completionSchemas.value.length > 1),
 	);
 	const schemaTitle = computed(() => (schemaSwitchable(props.connection.engine) ? t('query.schemaHint') : t('query.schemaCompletionOnly')));
@@ -198,16 +201,16 @@
 								: dialectOf(props.connection.engine) === 'opensearch'
 									? 'query.placeholderSearch'
 									: dialectOf(props.connection.engine) === 'rest'
-									? `searchPlatforms.placeholder.${props.connection.engine}`
-									: dialectOf(props.connection.engine) === 'cypher'
-										? 'graph.consolePlaceholder'
-										: dialectOf(props.connection.engine) === 'influxdb'
-											? 'query.placeholderInflux'
-											: dialectOf(props.connection.engine) === 'prometheus'
-												? 'query.placeholderPromql'
-												: dialectOf(props.connection.engine) === 'loki'
-													? 'timeseries.placeholderLogql'
-													: 'query.placeholder',
+										? `searchPlatforms.placeholder.${props.connection.engine}`
+										: dialectOf(props.connection.engine) === 'cypher'
+											? 'graph.consolePlaceholder'
+											: dialectOf(props.connection.engine) === 'influxdb'
+												? 'query.placeholderInflux'
+												: dialectOf(props.connection.engine) === 'prometheus'
+													? 'query.placeholderPromql'
+													: dialectOf(props.connection.engine) === 'loki'
+														? 'timeseries.placeholderLogql'
+														: 'query.placeholder',
 	);
 	const plan = computed(() => runner.active.value?.plan ?? null);
 	const showHistory = ref<boolean>(false);
@@ -385,7 +388,9 @@
 			<button v-if="sqlConsole" type="button" class="tool" :disabled="!ready || !text.trim()" :title="t('queryTools.explain.hint')" :aria-label="t('queryTools.explain.action')" data-testid="explain-copilot" @click="explainButton"
 				><Sparkle class="size-4"
 			/></button>
-			<button v-if="sqlConsole && dialectOf(connection.engine) !== 'opensearch' && dialectOf(connection.engine) !== 'rest'" type="button" class="tool" :disabled="!live || loading || !ready" :title="t('plan.explain')" @click="explainMenu"><Gauge class="size-4" /></button>
+			<button v-if="sqlConsole && dialectOf(connection.engine) !== 'opensearch' && dialectOf(connection.engine) !== 'rest'" type="button" class="tool" :disabled="!live || loading || !ready" :title="t('plan.explain')" @click="explainMenu"
+				><Gauge class="size-4"
+			/></button>
 			<button v-if="loading" type="button" class="run" :disabled="cancelling" :title="t('query.cancelHint')" @click="runner.cancel"> <Square class="size-3 fill-current" /> {{ t(cancelling ? 'query.cancelling' : 'query.cancel') }} </button>
 			<span v-else class="run-split">
 				<button type="button" class="run run-main" :disabled="!live || !ready" :title="t('query.runHint')" @click="runButton">

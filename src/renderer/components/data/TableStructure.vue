@@ -107,7 +107,17 @@
 				<UiCodeView
 					v-if="details"
 					:text="details.ddl"
-					:language="dialectOf(engine) === 'dynamodb' || dialectOf(engine) === 'opensearch' || dialectOf(engine) === 'vector' ? 'json' : dialectOf(engine) === 'rest' ? 'text' : isSqlPlatform(engine) ? 'sql' : dialectOf(engine) === 'redis' ? 'text' : 'javascript'"
+					:language="
+						dialectOf(engine) === 'dynamodb' || dialectOf(engine) === 'opensearch' || dialectOf(engine) === 'vector'
+							? 'json'
+							: dialectOf(engine) === 'rest'
+								? 'text'
+								: isSqlPlatform(engine)
+									? 'sql'
+									: dialectOf(engine) === 'redis'
+										? 'text'
+										: 'javascript'
+					"
 					:engine="engine"
 				/>
 				<p v-else class="empty">{{ t('data.loading') }}</p>

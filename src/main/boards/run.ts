@@ -112,8 +112,7 @@ export function timeSeriesStatement(source: WidgetSource, connection: Connection
 /** InfluxDB and Prometheus: one query over the source's range, read-only. */
 async function runTimeSeries(host: WidgetRunHost, connection: Connection, views: VirtualView[], source: WidgetSource, options: { maxRows?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<QueryResult> {
 	const { text, language, database } = timeSeriesStatement(source, connection, views);
-	if (language === 'lineProtocol' || !isTimeSeriesRead(text, tsDialect(dialectOf(connection.engine))))
-		throw new WidgetRunError('Only queries that read are allowed. Nothing that writes points or deletes data.', 'refused');
+	if (language === 'lineProtocol' || !isTimeSeriesRead(text, tsDialect(dialectOf(connection.engine)))) throw new WidgetRunError('Only queries that read are allowed. Nothing that writes points or deletes data.', 'refused');
 	if (!host.timeseries) throw new WidgetRunError(`${getPlatform(connection.engine).label} is not supported here.`, 'platform');
 	if (!host.isConnected(connection.id)) throw new WidgetRunError(`"${connection.name}" is not connected.`, 'notConnected');
 	const maxRows = Math.max(1, Math.min(WIDGET_ROWS_MAX, Math.floor(options.maxRows ?? WIDGET_ROWS_MAX)));

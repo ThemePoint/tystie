@@ -11,9 +11,7 @@ export const COSMOS_ALIAS = 'c';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Words that can not name the container in FROM without backticks. */
-const KEYWORDS = new Set(
-	'select from where order by group having value top offset limit join in and or not as asc desc between exists array true false null undefined distinct like escape is'.split(' '),
-);
+const KEYWORDS = new Set('select from where order by group having value top offset limit join in and or not as asc desc between exists array true false null undefined distinct like escape is'.split(' '));
 
 /** A container as written after FROM: bare where Cosmos takes it, else in backticks. */
 export const cosmosContainer = (name: string): string => (IDENT.test(name) && !KEYWORDS.has(name.toLowerCase()) ? name : `\`${name.replace(/`/g, '')}\``);
