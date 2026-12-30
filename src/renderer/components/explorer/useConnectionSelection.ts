@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { useExplorer } from '../../composables/useExplorer';
+import { useCategoryFold } from './categoryFold';
 
 /**
  * Several connections at once in the explorer: ⌘/Ctrl-click adds or removes one, ⇧-click selects
@@ -18,8 +19,9 @@ export const DRAG_TYPE = 'application/x-tystie-connections';
 
 export function useConnectionSelection() {
 	const { groupedConnections, selectedConnectionId, selectConnection, arrangeConnections } = useExplorer();
-	/** The connections in tree order (as grouped and filtered right now). */
-	const order = computed(() => groupedConnections.value.flatMap(g => g.connections.map(c => c.id)));
+	const { isFolded } = useCategoryFold();
+	/** The connections in tree order (as grouped and filtered right now). Folded groups are left out, so ⌘A and ⇧-ranges never take rows nobody sees. */
+	const order = computed(() => groupedConnections.value.flatMap(g => (isFolded(g.category?.id ?? null) ? [] : g.connections.map(c => c.id))));
 
 	/** Click on a connection row. Returns true when the click only changed the selection. */
 	function click(event: MouseEvent, id: string): boolean {

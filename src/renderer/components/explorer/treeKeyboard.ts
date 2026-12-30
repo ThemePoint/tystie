@@ -9,6 +9,8 @@ const ROW = '[data-tree-row]';
 const depthOf = (row: HTMLElement): number => {
 	let depth = 0;
 	for (let el = row.parentElement?.closest('[data-tree-children]'); el; el = el.parentElement?.closest('[data-tree-children]')) depth++;
+	// Category headings sit above their connections, so ← on a connection steps up to its heading.
+	if (row.dataset.treeRow === 'category') return -1;
 	return depth + (row.dataset.treeRow === 'connection' ? 0 : 1);
 };
 
