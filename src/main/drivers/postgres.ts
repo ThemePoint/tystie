@@ -3,7 +3,8 @@ import { postgresActivity, redshiftActivity } from './activity';
 import Cursor from 'pg-cursor';
 import type { BoundStatement } from '../../shared/sqlParams';
 import type { Connection, QueryResult } from '../../shared/ipc';
-import { CONNECT_TIMEOUT_MS, MAX_QUERY_ROWS, param, queryResult, type Driver, type DriverCursor, type Endpoint, type DriverSession } from './types';
+import { CONNECT_TIMEOUT_MS, MAX_QUERY_ROWS, param, queryResult, type Driver, type DriverCursor, type Endpoint, type DriverSession, type NativeTables } from './types';
+import type { PlatformInfo } from '../../shared/platformInfo';
 import { postgresCatalog, toGroups, type Catalog, type PgFlavor, type Run } from './catalog';
 import { infoSchemaCatalog } from './infoSchema';
 import type { Activity } from './activity';
@@ -74,6 +75,19 @@ export interface PgVariant {
 	readOnlySession: boolean;
 	/** TLS when the connection sets none (no own settings, no sslmode): hosted services that require it. */
 	tls?: 'verify' | 'prefer';
+	/** Read instead of `select version()` for the header, as column `v` (QuestDB's build). */
+	versionSql?: string;
+	/** No pg_cancel_backend: statements can not be cancelled. */
+	noCancel?: true;
+	/** What the product adds on the connection page (see shared/platformInfo). */
+	platformInfo?(run: Run): () => Promise<PlatformInfo>;
+	/**
+	 * Materialize: SUBSCRIBE never ends. In the console it is read for this many seconds through a cursor
+	 * (the snapshot and the changes so far, with mz_timestamp and mz_diff), then closed.
+	 */
+	subscribeSeconds?: number;
+	/** Own reads of a table's rows (QuestDB pages with LIMIT lo, hi). */
+	native?(run: Run, read: (sql: string, maxRows: number) => Promise<QueryResult>): NativeTables;
 }
 
 const pgVariant = (flavor: PgFlavor, label: string, pattern: RegExp): PgVariant => ({
@@ -176,7 +190,10 @@ export function pgDriver(variant: PgVariant): Driver {
 				plain = true;
 				client = await connectClient();
 			}
-			const version = await client.query<{ v: string }>('select version() as v');
+			// A product's own version query may be missing in older releases: then version() as everywhere.
+			const version = variant.versionSql
+				? await client.query<{ v: string }>(variant.versionSql).catch(() => client.query<{ v: string }>('select version() as v'))
+				: await client.query<{ v: string }>('select version() as v');
 			// Read-only connections: the server refuses writes too, not only tystie (where it can).
 			if (connection.readOnly && variant.readOnlySession) await client.query('set session characteristics as transaction read only');
 			else if (connection.readOnly) log.warn('Read-only: this server has no read-only sessions; only tystie blocks writes');
@@ -307,7 +324,7 @@ export function pgDriver(variant: PgVariant): Driver {
 								resolve({ columns, numeric, rows: rows ?? [], ...(notices.length ? { notices: notices.splice(0) } : {}) });
 							});
 						}),
-					cancel: () => cancelBackend((c as unknown as { processID?: number }).processID),
+					cancel: variant.noCancel ? async () => undefined : () => cancelBackend((c as unknown as { processID?: number }).processID),
 					close,
 				};
 			};
@@ -329,6 +346,18 @@ export function pgDriver(variant: PgVariant): Driver {
 				columnCatalog: () => catalog.columns(),
 				activity: variant.activity?.(run),
 				performance: variant.performance?.(inspect),
+				...(variant.platformInfo ? { platformInfo: variant.platformInfo(run) } : {}),
+				...(variant.native
+					? {
+							native: variant.native(run, (sql, maxRows) =>
+								serial(async () => {
+									const started = Date.now();
+									const { fields, rows } = await readPage(client, sql, maxRows + 1);
+									return queryResult(fields, rows, started, undefined, maxRows);
+								}),
+							),
+						}
+					: {}),
 				transaction: work =>
 					serial(async () => {
 						await client.query('begin');
@@ -355,6 +384,23 @@ export function pgDriver(variant: PgVariant): Driver {
 					const started = Date.now();
 					// Bound values go as parameters of the extended protocol (pg sends arrays as array literals).
 					const values = bound?.values;
+					if (variant.subscribeSeconds && /^\s*subscribe\b/i.test(sql)) {
+						const seconds = variant.subscribeSeconds;
+						return serial(async () => {
+							// Inside the console's own transaction the cursor stays in it; else in one of its own.
+							const own = client.getTransactionStatus() === 'I';
+							if (own) await client.query('begin');
+							try {
+								await client.query(`declare tystie_subscribe cursor for ${sql.trim().replace(/;\s*$/, '')}`);
+								const fetched = (await client.query({ text: `fetch ${Math.floor(maxRows) + 1} tystie_subscribe with (timeout = '${seconds}s')`, rowMode: 'array' })) as unknown as pg.QueryArrayResult;
+								await client.query('close tystie_subscribe').catch(() => undefined);
+								const result = queryResult(fetched.fields.map(f => f.name), fetched.rows, started, undefined, maxRows);
+								return { ...result, notices: [`SUBSCRIBE read for ${seconds} s: the snapshot and the changes so far (mz_diff +1 added, -1 removed)`] };
+							} finally {
+								if (own) await client.query('commit').catch(() => client.query('rollback').catch(() => undefined));
+							}
+						});
+					}
 					// Reads go through a cursor, so `select * from huge_table` fetches one page, not everything.
 					if (RETURNS_ROWS.test(sql)) {
 						try {
@@ -379,7 +425,7 @@ export function pgDriver(variant: PgVariant): Driver {
 				},
 				openCursor,
 				// The running statement is cancelled from a second, short-lived connection (as psql does).
-				cancel: () => cancelBackend((client as unknown as { processID?: number }).processID),
+				...(variant.noCancel ? {} : { cancel: () => cancelBackend((client as unknown as { processID?: number }).processID) }),
 				close: async () => {
 					ended = true;
 					for (const { client: c, timer } of spare.splice(0)) {

@@ -98,6 +98,6 @@ export type StatsView = 'statements' | 'indexes' | 'tables' | 'server';
  * A one-off jump from the overview's "Needs attention" list: the tab it opens reads it once (marks the
  * sessions, picks the list) and clears it. Nothing of it stays active.
  */
-export type JumpTarget = { section: 'activity'; sessions: string[] } | { section: 'performance'; view: StatsView; anchor?: string };
+export type JumpTarget = { section: 'activity'; sessions: string[]; anchor?: string } | { section: 'performance'; view: StatsView; anchor?: string };
 export type InsightsJump = JumpTarget & { connectionId: string };
 export const insightsJump = shallowRef<InsightsJump | null>(null);

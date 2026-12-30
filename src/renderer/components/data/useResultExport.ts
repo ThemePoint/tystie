@@ -9,6 +9,7 @@ import { useContextMenu, type ContextMenuItem } from '../../composables/useConte
 import { formatCount } from '../../format';
 import { cleanError } from '../query/useStatementRunner';
 import { copyToClipboard } from '../../composables/useClipboard';
+import { parseVector, vectorJson } from '../../../shared/vectors';
 
 type Table = { schema: string; name: string };
 type TextFormat = Exclude<ExportFormat, 'xlsx'>;
@@ -83,8 +84,13 @@ export function useResultExport() {
 	/** One „Copy as“ entry with the formats in a submenu. */
 	const copyItems = (): ContextMenuItem[] => [{ id: 'copyAs', label: t('export.copyAsMenu'), icon: ClipboardCopy, children: TEXT_FORMATS.map(f => ({ id: `copy:${f.id}`, label: f.label })) }];
 
-	/** Handles a `copy:<format>` choice; false for any other id. */
-	function copyChoice(choice: string, connection: Connection, data: { columns: string[]; rows: CellValue[][] }, table?: Table): boolean {
+	/** Handles a `copy:<format>` choice (and `copyVector`, see vectorCopyItems); false for any other id. */
+	function copyChoice(choice: string, connection: Connection, data: { columns: string[]; rows: CellValue[][] }, table?: Table, value?: CellValue): boolean {
+		if (choice === 'copyVector') {
+			const vector = parseVector(value);
+			if (vector) void copyToClipboard(vectorJson(vector));
+			return true;
+		}
 		if (!choice.startsWith('copy:')) return false;
 		const format = choice.slice(5) as TextFormat;
 		const label = TEXT_FORMATS.find(f => f.id === format)?.label ?? format;
@@ -92,7 +98,10 @@ export function useResultExport() {
 		return true;
 	}
 
-	return { notice, exportMenu, copyItems, copyChoice };
+	/** „Copy as JSON array“ for a cell that holds a vector (pgvector, vector databases); none for other values. */
+	const vectorCopyItems = (value: CellValue | undefined): ContextMenuItem[] => (parseVector(value) ? [{ id: 'copyVector', label: t('vector.value.copyJson'), icon: ClipboardCopy }] : []);
+
+	return { notice, exportMenu, copyItems, copyChoice, vectorCopyItems };
 }
 
 /** Copy and export for a read-only result grid (consoles, virtual views). */
@@ -111,12 +120,13 @@ export function useGridActions(options: {
 	const { showContextMenu } = useContextMenu();
 	const exporter = useResultExport();
 
-	async function cellMenu(event: MouseEvent, _row: number, _col: number): Promise<void> {
+	async function cellMenu(event: MouseEvent, row: number, col: number): Promise<void> {
 		const result = options.result();
 		if (!result) return;
-		const choice = await showContextMenu(event, [{ id: 'copy', label: t('data.edit.copy'), icon: ClipboardCopy }, ...exporter.copyItems()]);
+		const value = result.rows[row]?.[col];
+		const choice = await showContextMenu(event, [{ id: 'copy', label: t('data.edit.copy'), icon: ClipboardCopy }, ...exporter.vectorCopyItems(value), ...exporter.copyItems()]);
 		if (choice === 'copy') options.grid()?.copySelection();
-		else if (choice) exporter.copyChoice(choice, options.connection(), pick(result, result.rows, options.grid()?.selection() ?? null));
+		else if (choice) exporter.copyChoice(choice, options.connection(), pick(result, result.rows, options.grid()?.selection() ?? null), undefined, value);
 	}
 	function exportMenu(event: MouseEvent): void {
 		const result = options.result();

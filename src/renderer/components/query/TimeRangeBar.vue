@@ -17,7 +17,8 @@
 	const emit = defineEmits<{ 'update:modelValue': [value: TsSettings] }>();
 	const { t } = useI18n();
 
-	const prom = computed(() => dialectOf(props.engine) === 'prometheus');
+	const prom = computed(() => dialectOf(props.engine) === 'prometheus' || dialectOf(props.engine) === 'loki');
+	const hint = computed(() => (dialectOf(props.engine) === 'loki' ? 'timeseries.lokiRangeHint' : prom.value ? 'timeseries.promRangeHint' : 'timeseries.rangeHint'));
 	const update = (patch: Partial<TsSettings>): void => emit('update:modelValue', { ...props.modelValue, range: { ...props.modelValue.range }, ...patch });
 	const setRange = (patch: Partial<TimeRange>, drop: (keyof TimeRange)[] = []): void => {
 		const range: TimeRange = { ...props.modelValue.range, ...patch };
@@ -114,7 +115,7 @@
 			<span class="text-zinc-300">·</span>
 			<UiSelect v-model="step" variant="quiet" :options="stepOptions" :label="t('timeseries.step')" />
 		</template>
-		<span class="ml-auto truncate pl-2 text-[11px] text-zinc-400" :title="t(prom ? 'timeseries.promRangeHint' : 'timeseries.rangeHint')">{{ t(prom ? 'timeseries.promRangeHint' : 'timeseries.rangeHint') }}</span>
+		<span class="ml-auto truncate pl-2 text-[11px] text-zinc-400" :title="t(hint)">{{ t(hint) }}</span>
 	</div>
 </template>
 

@@ -65,6 +65,9 @@ export const IPC = {
 	CONNECTION_KAFKA: 'connection:kafka',
 	CONNECTION_CLOUD_QUEUE: 'connection:cloudQueue',
 	CONNECTION_NATS: 'connection:nats',
+	CONNECTION_KV: 'connection:kv',
+	CONNECTION_SEARCH_ADMIN: 'connection:searchAdmin',
+	CONNECTION_BIGTABLE: 'connection:bigtable',
 	CONNECTION_TIMESERIES: 'connection:timeseries',
 	CONNECTION_DOCUMENTS: 'connection:documents',
 	CONNECTION_COLUMN_CATALOG: 'connection:columnCatalog',
@@ -331,6 +334,8 @@ export interface ConnectionSecrets {
 	tlsKeyPassword?: string | null;
 	/** SOCKS5 or HTTP proxy password. */
 	proxyPassword?: string | null;
+	/** Secret extra fields of the platform (ExtraField.secret): param → value. */
+	paramSecrets?: Record<string, string> | null;
 }
 
 /** An SSH host key that is not trusted yet (or changed), for the question before trusting it. */
@@ -494,7 +499,29 @@ export interface TableInfo {
 }
 
 /** Objects the explorer shows besides tables and views, in schema folders or under "Database objects". */
-export const OBJECT_KINDS = ['function', 'procedure', 'sequence', 'type', 'trigger', 'event', 'extension', 'role', 'user', 'foreignServer', 'eventTrigger', 'language', 'propertyKey', 'index', 'constraint'] as const;
+export const OBJECT_KINDS = [
+	'function',
+	'procedure',
+	'sequence',
+	'type',
+	'trigger',
+	'event',
+	'extension',
+	'role',
+	'user',
+	'foreignServer',
+	'eventTrigger',
+	'language',
+	'propertyKey',
+	'index',
+	'constraint',
+	'source',
+	'sink',
+	'cluster',
+	'connection',
+	'secret',
+	'catalog',
+] as const;
 export type ObjectKind = (typeof OBJECT_KINDS)[number];
 
 export interface ObjectInfo {
@@ -739,6 +766,8 @@ export interface QueryResult {
 	notices?: string[];
 	/** Neo4j, Memgraph: the nodes and relationships in the result, for the graph and JSON views. */
 	graph?: import('./graph').GraphResult;
+	/** Loki: the rows are log lines (time, line, labels), shown in the log view by default. */
+	logs?: true;
 }
 
 export interface ConnectResult {

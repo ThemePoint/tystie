@@ -1,9 +1,13 @@
 import type { PlatformId } from './platforms';
 import { dialectOf } from './platforms';
 import { isSearchRead, splitSearchStatements } from './searchRequests';
+import { isRestEngine, isRestRead } from './restRequests';
 import { isCypherRead, splitCypher } from './cypher';
 import { isFirestoreRead } from './firestoreQuery';
-import { isTimeSeriesRead, splitTimeSeries } from './timeseries';
+import { isTimeSeriesRead, splitTimeSeries, tsDialect } from './timeseries';
+import { isMemcachedRead } from './kvStore';
+import { isClusterCommand, parseGridCommand } from './gridCommands';
+import { isVectorEngine, isVectorRead, splitVectorStatements } from './vectorRequests';
 
 export interface Statement {
 	from: number;
@@ -16,14 +20,16 @@ export interface Statement {
  * PostgreSQL dollar quotes. SQL Server's `go` on a line of its own separates batches as well.
  */
 export function splitStatements(source: string, engine: PlatformId): Statement[] {
-	if (dialectOf(engine) === 'redis') return redisLines(source);
+	if (dialectOf(engine) === 'redis' || dialectOf(engine) === 'kvstore') return redisLines(source);
 	// OpenSearch: Dev Tools requests (a method line and a JSON body) besides SQL.
-	if (dialectOf(engine) === 'opensearch') return splitSearchStatements(source);
+	if (dialectOf(engine) === 'opensearch' || dialectOf(engine) === 'rest') return splitSearchStatements(source);
+	// Vector databases: the same requests (and Weaviate's GraphQL), see vectorRequests.
+	if (dialectOf(engine) === 'vector') return splitVectorStatements(source);
 	// Cypher: `//` comments, and `--` is a pattern (`(a)--(b)`), not a comment.
 	if (dialectOf(engine) === 'cypher') return splitCypher(source);
 	// InfluxDB (a Flux script is one statement, InfluxQL and SQL split at semicolons) and PromQL (blank lines).
-	if (dialectOf(engine) === 'influxdb' || dialectOf(engine) === 'prometheus') {
-		const own = splitTimeSeries(source, dialectOf(engine) === 'prometheus' ? 'prometheus' : 'influxdb');
+	if (dialectOf(engine) === 'influxdb' || dialectOf(engine) === 'prometheus' || dialectOf(engine) === 'loki') {
+		const own = splitTimeSeries(source, tsDialect(dialectOf(engine)));
 		if (own) return own;
 	}
 	const statements: Statement[] = [];
@@ -162,12 +168,20 @@ function codeOnly(sql: string): string {
  * select can still write; no client can see that.
  */
 export function isReadStatement(sql: string, engine?: PlatformId): boolean {
+	if (engine && dialectOf(engine) === 'kvstore') return isMemcachedRead(sql);
 	if (engine && dialectOf(engine) === 'redis') return REDIS_READS.has((/^\s*([\w.]+)/.exec(sql)?.[1] ?? '').toLowerCase());
 	// OpenSearch requests by method and endpoint; its SQL (also in a SQL endpoint's body) like any SQL.
 	if (engine && dialectOf(engine) === 'opensearch') return isSearchRead(sql, text => isReadStatement(text));
+	// Meilisearch, Typesense, Solr, CouchDB: requests by method and endpoint, their small SQL like any SQL.
+	if (engine && isRestEngine(engine)) return isRestRead(sql, engine, text => isReadStatement(text));
 	if (engine && dialectOf(engine) === 'cypher') return isCypherRead(sql);
+	if (engine && isVectorEngine(engine)) return isVectorRead(sql, engine);
 	if (engine && dialectOf(engine) === 'firestore') return isFirestoreRead(sql);
-	if (engine && (dialectOf(engine) === 'influxdb' || dialectOf(engine) === 'prometheus')) return isTimeSeriesRead(sql, dialectOf(engine) === 'prometheus' ? 'prometheus' : 'influxdb');
+	if (engine && (dialectOf(engine) === 'influxdb' || dialectOf(engine) === 'prometheus' || dialectOf(engine) === 'loki')) return isTimeSeriesRead(sql, tsDialect(dialectOf(engine)));
+	// Hazelcast and Ignite structure commands (see gridCommands): only size() reads.
+	const grid = engine && (dialectOf(engine) === 'hazelcast' || dialectOf(engine) === 'ignite') ? parseGridCommand(sql) : null;
+	if (grid) return grid.op === 'size';
+	if (engine && (dialectOf(engine) === 'hazelcast' || dialectOf(engine) === 'ignite') && isClusterCommand(sql)) return true;
 	const mongo = isMongoRead(sql);
 	if (mongo !== null) return mongo;
 	const code = codeOnly(sql)

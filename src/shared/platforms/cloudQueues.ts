@@ -6,6 +6,8 @@ const QUEUE_GLYPH = 'M3 5.5A1.5 1.5 0 0 1 4.5 4h3A1.5 1.5 0 0 1 9 5.5v13A1.5 1.5
 const FANOUT_GLYPH =
 	'M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM4.5 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm15 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 18.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12.47 11.41l-.94 1.18-7.5-6 .94-1.18zm-.94 0 7.5-6 .94 1.18-7.5 6zM11.25 12h1.5v8h-1.5z';
 const BUS_GLYPH = 'M2 8h3v8H2zm5 0h3v8H7zm5-4 10 8-10 8z';
+/** Three streams of records flowing right. */
+const STREAM_GLYPH = 'M2 4.5h13l3.5 2.5L15 9.5H2zm0 6h16l3.5 2.5-3.5 2.5H2zm0 6h13l3.5 2.5-3.5 2.5H2z';
 
 /**
  * Amazon SQS through the AWS SDK (see main/drivers/sqs): the region is the one schema, its queues
@@ -83,5 +85,31 @@ export const servicebus = {
 			{ param: 'tenantId', label: 'tenantId', placeholder: 'optional', auth: ['entra-id'] },
 			{ param: 'managementPort', label: 'managementPort', placeholder: '5300', auth: ['password'] },
 		],
+	},
+} as const satisfies ServerPlatform;
+
+/**
+ * Amazon Kinesis Data Streams through the AWS SDK (see main/drivers/kinesis), in the cloud queue
+ * dashboard: the region is the one schema, its streams the tables. Logs in like SQS: an AWS profile
+ * (~/.aws, SSO included) or an access key. The host is the endpoint (`kinesis.<region>.amazonaws.com`,
+ * or LocalStack and kinesis-mock on their port).
+ */
+export const kinesis = {
+	id: 'kinesis',
+	dialect: 'cloudqueue',
+	label: 'Amazon Kinesis Data Streams',
+	icon: { hex: '#8C4FFF', path: STREAM_GLYPH },
+	kind: 'server',
+	defaultPort: 443,
+	authMethods: ['aws-iam', 'password'],
+	cloudProviders: [],
+	url: { schemes: ['kinesis'], style: 'uri' },
+	form: {
+		labels: { host: 'endpoint', database: 'region', user: 'accessKeyId', password: 'secretAccessKey' },
+		authLabels: { password: 'accessKey' },
+		hostPlaceholder: 'kinesis.eu-central-1.amazonaws.com',
+		databasePlaceholder: 'eu-central-1',
+		hideUser: ['aws-iam'],
+		extraFields: [{ param: 'profile', label: 'awsProfile', placeholder: 'default', auth: ['aws-iam'] }],
 	},
 } as const satisfies ServerPlatform;

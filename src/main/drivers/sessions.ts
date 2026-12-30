@@ -1,11 +1,15 @@
+import type { PlatformInfo } from '../../shared/platformInfo';
 import type { BrokerRequest, BrokerResponse } from '../../shared/broker';
 import { KAFKA_WRITES, type KafkaRequest, type KafkaResponse } from '../../shared/kafka';
 import { cqNode, isCloudQueueWrite, type CloudQueueRequest, type CloudQueueResponse } from '../../shared/cloudQueue';
 import { NATS_WRITES, type NatsRequest, type NatsResponse } from '../../shared/nats';
 import type { NatsUi } from './nats';
 import type { DocumentsRequest, DocumentsResponse } from '../../shared/documents';
-import { isTimeSeriesRead, type TimeSeriesRequest, type TimeSeriesResponse } from '../../shared/timeseries';
+import { isTimeSeriesRead, tsDialect, type TimeSeriesRequest, type TimeSeriesResponse } from '../../shared/timeseries';
 import type { RedisRequest, RedisResponse } from '../../shared/redisBrowser';
+import { KV_WRITES, type KvRequest, type KvResponse } from '../../shared/kvStore';
+import { SEARCH_ADMIN_WRITES, type SearchAdminRequest, type SearchAdminResponse } from '../../shared/searchAdmin';
+import { BIGTABLE_WRITES, type BigtableRequest, type BigtableResponse } from '../../shared/bigtable';
 import type { StorageRequest, StorageResponse } from '../../shared/objectStorage';
 import type { StorageUi } from '../objectStorage/store';
 import { type QueueAction, type QueueStatus, type SchedulerRequest, type SchedulerResponse, type QueueMetrics, type LimitsRequest, type JobLookup } from '../../shared/bullmq';
@@ -35,7 +39,7 @@ import { getVaultData, secretKeys } from '../storage/vaultStore';
 import { attemptLog, connectionLog, type AttemptLog } from '../logger';
 import { resolveCloud } from '../cloud';
 import { diagnose } from './diagnose';
-import { getCloudProvider, getPlatform, dialectOf, isSqlPlatform } from '../../shared/platforms';
+import { getCloudProvider, getPlatform, dialectOf, isSqlPlatform, secretFieldsOf } from '../../shared/platforms';
 import { DRIVERS, type DriverSession, type Endpoint } from '.';
 import { MAX_QUERY_ROWS, MAX_RESULT_ROWS, type NativeTables } from './types';
 import { isReadStatement } from '../../shared/sqlStatements';
@@ -106,6 +110,12 @@ async function tlsEndpoint(connection: Connection, step: AttemptLog): Promise<En
 async function endpointFor(connection: Connection, step: AttemptLog, signal: AbortSignal): Promise<Endpoint> {
 	if (connection.cloud) return resolveCloud(connection, connection.cloud, step);
 	const login: Endpoint = connection.auth === 'password' ? { password: getVaultData().secrets[secretKeys.connectionPassword(connection.id)] ?? '' } : {};
+	// Secret extra fields (Confluent's Schema Registry secret), next to the password.
+	const secretParams = secretFieldsOf(connection).flatMap(param => {
+		const value = getVaultData().secrets[secretKeys.paramSecret(connection.id, param)];
+		return value ? [[param, value] as const] : [];
+	});
+	if (secretParams.length) login.paramSecrets = Object.fromEntries(secretParams);
 	// Files first: a missing certificate fails before a tunnel is opened.
 	const tls = await tlsEndpoint(connection, step);
 	if (!connection.proxy) return { ...login, ...tls };
@@ -590,6 +600,13 @@ export const activity = (id: string): Promise<ActivitySession[]> =>
 		return s.activity.sessions();
 	});
 
+/** What the product adds to the connection page (shared/platformInfo); read-only. */
+export const platformInfo = (id: string): Promise<PlatformInfo> =>
+	withSession(id, s => {
+		if (!s.platformInfo) throw new Error('This database has nothing more to show');
+		return s.platformInfo();
+	});
+
 /** The performance tab: read-only statistics, each section with its own error. Nothing is logged (statements are data). */
 export const performance = (id: string, request: PerformanceRequest): Promise<PerformanceReport> =>
 	withSession(id, s => {
@@ -748,7 +765,7 @@ export const timeseriesRequest = (id: string, request: TimeSeriesRequest): Promi
 	withSession(id, async s => {
 		if (!s.timeseries) throw new Error('This connection is no time-series database');
 		const connection = connectionOf(id);
-		const writes = request.op === 'write' || (request.op === 'query' && (request.language === 'lineProtocol' || (connection && !isTimeSeriesRead(request.text, dialectOf(connection.engine) === 'prometheus' ? 'prometheus' : 'influxdb'))));
+		const writes = request.op === 'write' || (request.op === 'query' && (request.language === 'lineProtocol' || (connection && !isTimeSeriesRead(request.text, tsDialect(dialectOf(connection.engine))))));
 		if (writes && connection?.readOnly) throw new Error('This connection is read-only');
 		const result = await s.timeseries(request);
 		if (result.op === 'write') connectionLog(id).info(`Points written (${result.points})`);
@@ -830,6 +847,45 @@ export const redisBrowse = (id: string, request: RedisRequest): Promise<RedisRes
 		if (request.op === 'edit' && connectionOf(id)?.readOnly) throw new Error('This connection is read-only');
 		const result = await s.redis(request);
 		if (request.op === 'edit') connectionLog(id).info(`Key changed (${request.edit.op})`);
+		return result;
+	});
+
+/** The key/value browser (Memcached, etcd, Consul); logs changes by kind and count only, never keys or values. */
+export const kvRequest = (id: string, request: KvRequest): Promise<KvResponse> =>
+	withSession(id, async s => {
+		if (!s.kv) throw new Error('This connection has no key/value browser');
+		if (KV_WRITES.includes(request.op) && connectionOf(id)?.readOnly) throw new Error('This connection is read-only');
+		const result = await s.kv(request);
+		const log = connectionLog(id);
+		if (request.op === 'put') log.info(`Key ${request.onlyNew ? 'created' : 'written'}`);
+		else if (request.op === 'touch') log.info('Key expiry changed');
+		else if (request.op === 'delete') log.info('Key deleted');
+		else if (request.op === 'deletePrefix') log.info(`Keys deleted by prefix (${result.op === 'deletePrefix' ? result.deleted : '?'})`);
+		return result;
+	});
+
+/** Search engines' overview and index settings; logs changes by kind only, never their content. */
+export const searchAdminRequest = (id: string, request: SearchAdminRequest): Promise<SearchAdminResponse> =>
+	withSession(id, async s => {
+		if (!s.searchAdmin) throw new Error('This connection has no search engine settings');
+		if (SEARCH_ADMIN_WRITES.includes(request.op) && connectionOf(id)?.readOnly) throw new Error('This connection is read-only');
+		const result = await s.searchAdmin(request);
+		if (request.op === 'saveResource') connectionLog(id).info(`Search setting saved (${request.group}${request.id === null ? ', new' : ''})`);
+		else if (request.op === 'deleteResource') connectionLog(id).info(`Search setting ${request.group === 'settings' ? 'reset' : 'deleted'} (${request.group})`);
+		return result;
+	});
+
+/** Bigtable's row browser; logs changes by kind and count only, never keys or values. */
+export const bigtableRequest = (id: string, request: BigtableRequest): Promise<BigtableResponse> =>
+	withSession(id, async s => {
+		if (!s.bigtable) throw new Error('This connection has no Bigtable browser');
+		if (BIGTABLE_WRITES.includes(request.op) && connectionOf(id)?.readOnly) throw new Error('This connection is read-only');
+		const result = await s.bigtable(request);
+		const log = connectionLog(id);
+		if (request.op === 'setCell') log.info('Cell written');
+		else if (request.op === 'deleteCells') log.info(request.timestamp === null ? 'Column deleted' : 'Cell version deleted');
+		else if (request.op === 'deleteRow') log.info('Row deleted');
+		else if (request.op === 'deletePrefix') log.info(`Rows deleted by prefix (${result.op === 'deletePrefix' ? result.deleted : '?'})`);
 		return result;
 	});
 

@@ -22,8 +22,15 @@ import docStoresEn from './docStores.en';
 import cloudQueueEn from './cloudQueue.en';
 import timeseriesEn from './timeseries.en';
 import natsEn from './nats.en';
+import kvstoreEn from './kvstore.en';
+import bigtableEn from './bigtable.en';
 import transportsEn from './transports.en';
 import platformEn from './platform.en';
+import trinoEn from './trino.en';
+import spannerEn from './spanner.en';
+import vectorEn from './vector.en';
+import searchPlatformsEn from './searchPlatforms.en';
+import compatEn from './compat.en';
 // Source of truth for all UI texts. Other locales are typed against this file,
 // so a missing key in e.g. de.ts is a type error.
 const en = {
@@ -474,6 +481,8 @@ const en = {
 				brotli: 'Brotli',
 				deflate: 'Deflate (zlib)',
 				deflateRaw: 'Deflate (raw)',
+				int64: '64-bit integer (big-endian)',
+				float64: '64-bit float (big-endian)',
 				protobuf: 'Protobuf (no schema)',
 			},
 		},
@@ -661,6 +670,7 @@ const en = {
 			kafkaTopic: 'Topics',
 			cloudTopic: 'Topics',
 			cloudSubscription: 'Subscriptions',
+			cloudStream: 'Streams',
 			internalTopic: 'Internal topics',
 			consumerGroup: 'Consumer groups',
 			bucket: 'Buckets',
@@ -677,6 +687,10 @@ const en = {
 			metric: 'Metrics',
 			index: 'Indices',
 			aliasOrStream: 'Aliases & data streams',
+			core: 'Cores and collections',
+			database: 'Databases',
+			alias: 'Aliases',
+			designView: 'Views',
 			nodeLabel: 'Node labels',
 			relationshipType: 'Relationship types',
 			propertyKey: 'Property keys',
@@ -695,6 +709,12 @@ const en = {
 			foreignServer: 'Foreign servers',
 			eventTrigger: 'Event triggers',
 			language: 'Languages',
+			source: 'Sources',
+			sink: 'Sinks',
+			cluster: 'Clusters',
+			connection: 'Connections',
+			secret: 'Secrets',
+			catalog: 'Catalogs',
 		},
 		databaseObjects: 'Database objects',
 		virtualViews: 'Virtual views',
@@ -783,6 +803,9 @@ const en = {
 		connectedLatency: 'Connected · {ms} ms',
 	},
 	authMethod: {
+		apiKey: 'API key',
+		apiKeySecret: 'API key and secret',
+		aclToken: 'ACL token',
 		natsLogin: 'Login',
 		accountKey: 'Account key',
 		authToken: 'Auth token',
@@ -804,6 +827,7 @@ const en = {
 	},
 	connectionDialog: {
 		platformGroups: {
+			recent: 'Recently used',
 			graph: 'Graph',
 			relational: 'Relational',
 			analytics: 'Analytics & data warehouse',
@@ -813,14 +837,18 @@ const en = {
 			storage: 'Object storage',
 			search: 'Search',
 			timeSeries: 'Time series',
+			vector: 'Vector databases',
 		},
 		fields: {
 			endpoint: 'Endpoint',
 			workspaceHost: 'Workspace host',
 			httpPath: 'HTTP path',
 			catalog: 'Catalog',
+			spannerInstance: 'Instance',
+			spannerDatabase: 'Database',
 			databricksLogin: 'Login with',
 			databricksToken: 'Personal access token',
+			aclToken: 'ACL token',
 			natsAuth: 'Login with',
 			natsUserPassword: 'User and password',
 			natsToken: 'Token',
@@ -840,6 +868,13 @@ const en = {
 			bucket: 'Bucket',
 			keyspace: 'Keyspace',
 			dataCenter: 'Data center',
+			clusterName: 'Cluster name',
+			moreMembers: 'More members',
+			hzRouting: 'Connections',
+			hzRoutingAll: 'To every member (smart routing)',
+			hzRoutingOne: 'Only to this member (for tunnels and NAT)',
+			sqlSchema: 'SQL schema',
+			moreNodes: 'More nodes',
 			boltProtocol: 'Protocol',
 			boltRouting: 'neo4j:// (routing, clusters and Aura)',
 			boltDirect: 'bolt:// (one server)',
@@ -858,6 +893,9 @@ const en = {
 			location: 'Location',
 			vhost: 'Vhost',
 			pathPrefix: 'Path prefix',
+			couchLogin: 'Login',
+			couchLoginBasic: 'Basic auth with every request',
+			couchLoginCookie: 'Session cookie (_session)',
 			bootstrapServer: 'Bootstrap server',
 			moreBrokers: 'More bootstrap servers',
 			tls: 'TLS',
@@ -879,6 +917,8 @@ const en = {
 			cosmosKey: 'Account key or connection string',
 			databaseId: 'Database ID',
 			emulatorHost: 'Emulator host',
+			bigtableInstance: 'Instance',
+			bigtableAppProfile: 'App profile',
 			connectionString: 'Connection string',
 			managementPort: 'Emulator admin port',
 			indexPattern: 'Index pattern',
@@ -893,6 +933,21 @@ const en = {
 			organization: 'Organization',
 			passwordOrToken: 'Password (no user: bearer token)',
 			httpHeaders: 'Extra HTTP headers',
+			apiKey: 'API key',
+			apiSecret: 'API secret',
+			adminApi: 'Admin API',
+			schemaRegistry: 'Schema Registry',
+			schemaRegistryKey: 'Schema Registry key',
+			schemaRegistrySecret: 'Schema Registry secret',
+			vtctld: 'vtgate/vtctld HTTP (optional)',
+			motherduckDatabase: 'Database',
+			tenant: 'Tenant',
+			lokiTenant: 'Tenant (X-Scope-OrgID)',
+			trinoLogin: 'Login with',
+			trinoBasic: 'User and password (HTTPS)',
+			trinoJwt: 'JWT (bearer token)',
+			workgroup: 'Workgroup',
+			outputLocation: 'Output location (S3)',
 		},
 		environment: 'Environment',
 		readOnly: 'Read-only',
@@ -2402,6 +2457,32 @@ const en = {
 			idleSince: 'Idle since',
 		},
 	},
+	gridCluster: {
+		title: 'Cluster',
+		refresh: 'Refresh',
+		loading: 'Loading…',
+		unavailable: 'The cluster members are not available.',
+		members: 'Members',
+		dataMembers: 'Data members',
+		liteMembers: 'Lite members',
+		serverNodes: 'Server nodes',
+		clientNodes: 'Client nodes',
+		version: 'Version',
+		member: 'Member',
+		node: 'Node',
+		address: 'Address',
+		role: 'Role',
+		uptime: 'Uptime',
+		dataRegion: 'Data region',
+		offHeap: 'Off-heap',
+		used: 'Used',
+		noMemory: 'Memory and CPU figures are not part of the Hazelcast client protocol. Management Center shows them.',
+		attention: {
+			heap: 'Heap of {member} is {share} full',
+			region: 'Data region {region} is {share} full',
+			versions: 'Members run different versions: {versions}',
+		},
+	},
 	searchCluster: {
 		title: 'Cluster',
 		refresh: 'Refresh',
@@ -2599,9 +2680,22 @@ const en = {
 	timeseries: timeseriesEn,
 	/** The NATS dashboard: own file, see nats.en.ts. */
 	nats: natsEn,
+	/** Memcached, etcd, Consul: own file, see kvstore.en.ts. */
+	kvstore: kvstoreEn,
+	/** Google Cloud Bigtable: own file, see bigtable.en.ts. */
+	bigtable: bigtableEn,
 	transports: transportsEn,
 	/** Windows and Linux variants of a few texts: own file, see platform.en.ts. */
 	platform: platformEn,
+	/** Trino and Presto: the cluster card, see trino.en.ts. */
+	trino: trinoEn,
+	/** Google Cloud Spanner: the overview card, see spanner.en.ts. */
+	spanner: spannerEn,
+	/** Qdrant, Weaviate, Milvus, Chroma and vector values: own file, see vector.en.ts. */
+	vector: vectorEn,
+	searchPlatforms: searchPlatformsEn,
+	/** QuestDB, CrateDB, Materialize, … : what they add to the connection page, see compat.en.ts. */
+	compat: compatEn,
 };
 
 export default en;

@@ -147,8 +147,8 @@ const REDIS_COMMANDS =
 		' ',
 	);
 
-/** Redis in the console: the command word, strings, numbers and # comments highlighted; commands complete. */
-export function redisLanguage(): Extension[] {
+/** Redis in the console (also Memcached, with its own commands): the command word, strings, numbers and # comments highlighted; commands complete. */
+export function redisLanguage(commands: readonly string[] = REDIS_COMMANDS): Extension[] {
 	const language = StreamLanguage.define<{ first: boolean }>({
 		startState: () => ({ first: true }),
 		token(stream: StringStream, state: { first: boolean }) {
@@ -180,7 +180,7 @@ export function redisLanguage(): Extension[] {
 	const complete = (context: CompletionContext): CompletionResult | null => {
 		const word = context.matchBefore(/^\s*[\w.]*/);
 		if (!word || (word.text.trim() === '' && !context.explicit)) return null;
-		return { from: word.to - word.text.trimStart().length, options: REDIS_COMMANDS.map(label => ({ label, type: 'keyword' })), validFor: /^[\w.]*$/ };
+		return { from: word.to - word.text.trimStart().length, options: commands.map(label => ({ label, type: 'keyword' })), validFor: /^[\w.]*$/ };
 	};
 	return [language, language.data.of({ autocomplete: complete })];
 }

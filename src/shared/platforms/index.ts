@@ -11,6 +11,7 @@ import { oracle } from './oracle';
 import { snowflake } from './snowflake';
 import { bigquery } from './bigquery';
 import { databricks } from './databricks';
+import { athena, presto, trino } from './trino';
 import { mongodb } from './mongodb';
 import { documentdb } from './documentdb';
 import { redis } from './redis';
@@ -18,7 +19,7 @@ import { bullmq } from './bullmq';
 import { rabbitmq } from './rabbitmq';
 import { kafka } from './kafka';
 import { nats } from './nats';
-import { pubsub, servicebus, sqs } from './cloudQueues';
+import { kinesis, pubsub, servicebus, sqs } from './cloudQueues';
 import { cassandra } from './cassandra';
 import { dynamodb } from './dynamodb';
 import { couchbase } from './couchbase';
@@ -26,8 +27,10 @@ import { cosmosdb } from './cosmosdb';
 import { firestore } from './firestore';
 import { memgraph, neo4j } from './neo4j';
 import { elasticsearch, opensearch } from './opensearch';
+import { couchdb, meilisearch, solr, typesense } from './searchEngines';
 import { influxdb } from './influxdb';
 import { prometheus } from './prometheus';
+import { loki } from './loki';
 import { azureblob, gcs, minio, s3 } from './objectStorage';
 import { timescaledb } from './timescaledb';
 import { yugabytedb } from './yugabytedb';
@@ -38,9 +41,21 @@ import { tidb } from './tidb';
 import { planetscale } from './planetscale';
 import { singlestore } from './singlestore';
 import { valkey } from './valkey';
+import { memcached } from './memcached';
+import { etcd } from './etcd';
+import { consul } from './consul';
 import { dragonfly } from './dragonfly';
 import { scylladb } from './scylladb';
 import { libsql } from './libsql';
+import { hazelcast } from './hazelcast';
+import { ignite } from './ignite';
+import { chroma, milvus, qdrant, weaviate } from './vector';
+import { spanner } from './spanner';
+import { bigtable } from './bigtable';
+import { cratedb, materialize, paradedb, questdb, risingwave } from './pgCompatible';
+import { doris, starrocks, vitess } from './mysqlCompatible';
+import { confluent, eventhubs, redpanda } from './kafkaCompatible';
+import { motherduck } from './motherduck';
 import type { FilePlatform, FormatterLanguage, HighlightDialect, PlatformDefinition, ServerPlatform, SqlDialect, Transport } from './types';
 
 export * from './types';
@@ -58,36 +73,59 @@ export const PLATFORMS = [
 	alloydb,
 	neon,
 	supabase,
+	paradedb,
+	questdb,
+	cratedb,
+	materialize,
+	risingwave,
 	mysql,
 	tidb,
 	planetscale,
 	singlestore,
+	vitess,
+	starrocks,
+	doris,
 	sqlserver,
 	oracle,
 	sqlite,
 	libsql,
 	duckdb,
+	motherduck,
 	clickhouse,
 	snowflake,
 	bigquery,
 	databricks,
+	trino,
+	presto,
+	athena,
 	redshift,
 	cockroachdb,
+	spanner,
 	greenplum,
 	mongodb,
 	documentdb,
 	redis,
 	valkey,
 	dragonfly,
+	memcached,
+	etcd,
+	consul,
 	bullmq,
 	rabbitmq,
 	kafka,
+	redpanda,
+	confluent,
+	eventhubs,
 	nats,
 	sqs,
 	pubsub,
 	servicebus,
+	kinesis,
 	cassandra,
 	scylladb,
+	hazelcast,
+	ignite,
+	bigtable,
 	dynamodb,
 	couchbase,
 	cosmosdb,
@@ -96,8 +134,17 @@ export const PLATFORMS = [
 	memgraph,
 	opensearch,
 	elasticsearch,
+	meilisearch,
+	typesense,
+	solr,
+	couchdb,
+	qdrant,
+	weaviate,
+	milvus,
+	chroma,
 	influxdb,
 	prometheus,
+	loki,
 	s3,
 	minio,
 	gcs,
@@ -108,14 +155,15 @@ export type PlatformId = (typeof PLATFORMS)[number]['id'];
 
 /** How the platform picker groups them (i18n: connectionDialog.platformGroups.<group>), in this order. */
 export const PLATFORM_GROUPS = {
-	relational: ['postgres', 'timescaledb', 'yugabytedb', 'alloydb', 'neon', 'supabase', 'mysql', 'tidb', 'planetscale', 'singlestore', 'sqlserver', 'oracle', 'sqlite', 'libsql', 'cockroachdb'],
-	analytics: ['duckdb', 'clickhouse', 'snowflake', 'bigquery', 'databricks', 'redshift', 'greenplum'],
-	document: ['mongodb', 'documentdb', 'couchbase', 'cosmosdb', 'firestore'],
+	relational: ['postgres', 'timescaledb', 'yugabytedb', 'alloydb', 'neon', 'supabase', 'paradedb', 'mysql', 'tidb', 'planetscale', 'singlestore', 'vitess', 'sqlserver', 'oracle', 'sqlite', 'libsql', 'cockroachdb', 'spanner'],
+	analytics: ['duckdb', 'motherduck', 'clickhouse', 'starrocks', 'doris', 'cratedb', 'materialize', 'risingwave', 'snowflake', 'bigquery', 'databricks', 'trino', 'presto', 'athena', 'redshift', 'greenplum'],
+	document: ['mongodb', 'documentdb', 'couchbase', 'cosmosdb', 'firestore', 'couchdb'],
 	graph: ['neo4j', 'memgraph'],
-	keyValue: ['redis', 'valkey', 'dragonfly', 'dynamodb', 'cassandra', 'scylladb'],
-	queues: ['bullmq', 'rabbitmq', 'kafka', 'nats', 'sqs', 'pubsub', 'servicebus'],
-	search: ['opensearch', 'elasticsearch'],
-	timeSeries: ['influxdb', 'prometheus'],
+	keyValue: ['redis', 'valkey', 'dragonfly', 'memcached', 'etcd', 'consul', 'dynamodb', 'cassandra', 'scylladb', 'hazelcast', 'ignite', 'bigtable'],
+	queues: ['bullmq', 'rabbitmq', 'kafka', 'redpanda', 'confluent', 'eventhubs', 'nats', 'sqs', 'pubsub', 'servicebus', 'kinesis'],
+	search: ['opensearch', 'elasticsearch', 'meilisearch', 'typesense', 'solr'],
+	vector: ['qdrant', 'weaviate', 'milvus', 'chroma'],
+	timeSeries: ['influxdb', 'prometheus', 'loki', 'questdb'],
 	storage: ['s3', 'minio', 'gcs', 'azureblob'],
 } as const satisfies Record<string, readonly PlatformId[]>;
 export type PlatformGroup = keyof typeof PLATFORM_GROUPS;
@@ -154,6 +202,7 @@ const HIGHLIGHT: Record<SqlDialect, HighlightDialect> = {
 	snowflake: 'standard',
 	bigquery: 'standard',
 	databricks: 'mysql',
+	trino: 'standard',
 	mongodb: 'standard',
 	redis: 'standard',
 	cassandra: 'cassandra',
@@ -167,9 +216,16 @@ const HIGHLIGHT: Record<SqlDialect, HighlightDialect> = {
 	opensearch: 'standard',
 	influxdb: 'standard',
 	prometheus: 'standard',
+	loki: 'standard',
 	kafka: 'standard',
 	cloudqueue: 'standard',
 	nats: 'standard',
+	kvstore: 'standard',
+	hazelcast: 'standard',
+	ignite: 'standard',
+	vector: 'standard',
+	rest: 'standard',
+	bigtable: 'standard',
 };
 const FORMATTER: Record<SqlDialect, FormatterLanguage> = {
 	postgres: 'postgresql',
@@ -182,6 +238,7 @@ const FORMATTER: Record<SqlDialect, FormatterLanguage> = {
 	snowflake: 'snowflake',
 	bigquery: 'bigquery',
 	databricks: 'spark',
+	trino: 'trino',
 	mongodb: 'sql',
 	redis: 'sql',
 	cassandra: 'sql',
@@ -195,9 +252,16 @@ const FORMATTER: Record<SqlDialect, FormatterLanguage> = {
 	opensearch: 'sql',
 	influxdb: 'sql',
 	prometheus: 'sql',
+	loki: 'sql',
 	kafka: 'sql',
 	cloudqueue: 'sql',
 	nats: 'sql',
+	kvstore: 'sql',
+	hazelcast: 'sql',
+	ignite: 'sql',
+	vector: 'sql',
+	rest: 'sql',
+	bigtable: 'sql',
 };
 export const highlightOf = (id: PlatformId): HighlightDialect => getPlatform(id).highlight ?? HIGHLIGHT[dialectOf(id)];
 export const formatterOf = (id: PlatformId): FormatterLanguage => getPlatform(id).formatter ?? FORMATTER[dialectOf(id)];
@@ -211,11 +275,22 @@ export const isSqlPlatform = (id: PlatformId): boolean =>
 	dialectOf(id) !== 'kafka' &&
 	dialectOf(id) !== 'cloudqueue' &&
 	dialectOf(id) !== 'nats' &&
+	dialectOf(id) !== 'kvstore' &&
 	dialectOf(id) !== 'cypher' &&
 	dialectOf(id) !== 'firestore' &&
+	dialectOf(id) !== 'vector' &&
+	dialectOf(id) !== 'bigtable' &&
 	!isTimeSeries(id);
+/** Qdrant, Weaviate, Milvus, Chroma: collections as tables, a console of HTTP requests (see shared/vectorRequests). */
+export const isVectorDb = (id: PlatformId): boolean => dialectOf(id) === 'vector';
+/**
+ * A console of HTTP requests (a method and a path, a JSON body below) besides SQL: OpenSearch and
+ * Elasticsearch, and the `rest` platforms (Meilisearch, Typesense, Solr, CouchDB) whose SQL is a small
+ * select / delete / drop over one table (see shared/restRequests).
+ */
+export const isRestConsole = (id: PlatformId): boolean => dialectOf(id) === 'opensearch' || dialectOf(id) === 'rest';
 /** InfluxDB and Prometheus: queries with a time range (see shared/timeseries), usable in Views. */
-export const isTimeSeries = (id: PlatformId): boolean => dialectOf(id) === 'influxdb' || dialectOf(id) === 'prometheus';
+export const isTimeSeries = (id: PlatformId): boolean => dialectOf(id) === 'influxdb' || dialectOf(id) === 'prometheus' || dialectOf(id) === 'loki';
 /** Object storage (S3, GCS, Azure Blob): buckets in the explorer, opened in the bucket browser. */
 export const isObjectStorage = (id: PlatformId): boolean => dialectOf(id) === 'storage';
 /** RabbitMQ: queues and exchanges, worked with on their own pages. */
@@ -224,13 +299,16 @@ export const isBroker = (id: PlatformId): boolean => dialectOf(id) === 'broker';
 export const isKafka = (id: PlatformId): boolean => dialectOf(id) === 'kafka';
 /** NATS: core subjects, and JetStream streams, key/value buckets and object stores, worked with in the NATS dashboard. */
 export const isNats = (id: PlatformId): boolean => dialectOf(id) === 'nats';
+/** Memcached, etcd, Consul: keys in the key/value browser (see shared/kvStore). Only Memcached has a console. */
+export const isKvStore = (id: PlatformId): boolean => dialectOf(id) === 'kvstore';
 /** SQS, Pub/Sub and Service Bus: queues, topics and subscriptions, worked with in the cloud queue dashboard. */
 export const isCloudQueue = (id: PlatformId): boolean => dialectOf(id) === 'cloudqueue';
 /**
  * Whether the connection has the query side: consoles, SQL files, virtual views and database objects.
  * A BullMQ connection is its queues only (they are worked with in the queue view, not by commands).
  */
-export const hasQueries = (id: PlatformId): boolean => id !== 'bullmq' && dialectOf(id) !== 'storage' && dialectOf(id) !== 'broker' && dialectOf(id) !== 'kafka' && dialectOf(id) !== 'cloudqueue' && dialectOf(id) !== 'nats';
+export const hasQueries = (id: PlatformId): boolean =>
+	id !== 'bullmq' && dialectOf(id) !== 'storage' && dialectOf(id) !== 'broker' && dialectOf(id) !== 'kafka' && dialectOf(id) !== 'cloudqueue' && dialectOf(id) !== 'nats' && dialectOf(id) !== 'bigtable' && id !== 'etcd' && id !== 'consul';
 
 /** What a query file is called and ends in, per query language (for the open and save dialogs). */
 export function queryFileType(id: PlatformId): { label: string; extensions: string[] } {
@@ -245,6 +323,8 @@ export function queryFileType(id: PlatformId): { label: string; extensions: stri
 			return { label: 'PartiQL', extensions: ['partiql', 'sql'] };
 		case 'opensearch':
 			return { label: 'OpenSearch', extensions: ['http', 'sql', 'txt'] };
+		case 'rest':
+			return { label: getPlatform(id).label, extensions: ['http', 'sql', 'txt'] };
 		case 'couchbase':
 			return { label: 'SQL++', extensions: ['sqlpp', 'n1ql', 'sql'] };
 		case 'cosmos':
@@ -257,6 +337,12 @@ export function queryFileType(id: PlatformId): { label: string; extensions: stri
 			return { label: 'InfluxDB', extensions: ['flux', 'influxql', 'sql', 'lp', 'txt'] };
 		case 'prometheus':
 			return { label: 'PromQL', extensions: ['promql', 'txt'] };
+		case 'loki':
+			return { label: 'LogQL', extensions: ['logql', 'txt'] };
+		case 'kvstore':
+			return { label: 'Memcached', extensions: ['memcached', 'txt'] };
+		case 'vector':
+			return { label: 'HTTP', extensions: ['http', 'txt', 'graphql'] };
 		default:
 			return { label: 'SQL', extensions: ['sql'] };
 	}
@@ -264,6 +350,13 @@ export function queryFileType(id: PlatformId): { label: string; extensions: stri
 
 export const isServerPlatform = (p: PlatformDefinition): p is ServerPlatform => p.kind === 'server';
 export const isFilePlatform = (p: PlatformDefinition): p is FilePlatform => p.kind === 'file';
+
+/** Secret extra fields (ExtraField.secret) a connection keeps in the vault: those its platform has and its login shows. */
+export function secretFieldsOf(connection: { engine: PlatformId; auth: string; cloud?: unknown }): string[] {
+	const p = byId.get(connection.engine);
+	if (!p || !isServerPlatform(p) || connection.cloud) return [];
+	return (p.form?.extraFields ?? []).filter(f => f.secret && (!f.auth || (f.auth as readonly string[]).includes(connection.auth))).map(f => f.param);
+}
 
 /** Transports a platform offers; empty for file databases. */
 export function transportsOf(p: PlatformDefinition): Transport[] {

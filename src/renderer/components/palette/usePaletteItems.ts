@@ -4,6 +4,7 @@ import { Archive, BookMarked, Braces, Eye, FileCode, FileText, Import, Inbox, Ke
 import type { Connection, OpenTab, SchemaInfo } from '../../../shared/ipc';
 import { dialectOf, getCloudProvider, getPlatform, hasQueries, isBroker, isKafka, isNats, isObjectStorage, type PlatformId } from '../../../shared/platforms';
 import { isCloudQueue } from '../../../shared/platforms';
+import { isRestEngine } from '../../../shared/restRequests';
 import { cqNode } from '../../../shared/cloudQueue';
 import { brokerNode } from '../../../shared/broker';
 import { kafkaNode } from '../../../shared/kafka';
@@ -130,11 +131,15 @@ export function usePaletteItems(): Record<PaletteGroup, ComputedRef<PaletteItem[
 			const node = cqNode(name);
 			return node ? { label: node.name, kind: node.kind === 'subscription' ? 'queue' : node.kind } : null;
 		}
+		// Memcached, etcd, Consul: top-level folders (all keys is reached through the connection).
+		if (dialectOf(engine) === 'kvstore') return name === ALL_KEYS ? null : { label: name, kind: 'keyGroup' };
 		if (engine === 'bullmq') return { label: splitQueue(name).queue, kind: 'queue' };
 		if (isObjectStorage(engine)) return { label: name, kind: 'bucket' };
 		const dialect = dialectOf(engine) as string;
 		if (dialect === 'redis') return name === ALL_KEYS ? null : { label: name, kind: 'keyGroup' };
 		if (dialect === 'opensearch') return { label: name, kind: kind === 'view' ? 'alias' : 'index' };
+		// Meilisearch, Typesense, Solr: indices; CouchDB databases are collections of documents.
+		if (isRestEngine(engine)) return { label: name, kind: kind === 'view' ? 'view' : engine === 'couchdb' ? 'collection' : 'index' };
 		if (kind === 'table' && (dialect === 'mongodb' || dialect === 'couchbase')) return { label: name, kind: 'collection' };
 		return { label: name, kind };
 	}
@@ -146,7 +151,9 @@ export function usePaletteItems(): Record<PaletteGroup, ComputedRef<PaletteItem[
 			// Raw lists: they are replaced as a whole, so tracking the map entry is enough and avoids a proxy per table.
 			const list = toRaw(schemas.get(c.id) ?? cachedSchemas.get(c.id)) as SchemaInfo[] | undefined;
 			if (!list?.length) continue;
-			const flat = list.length === 1 && (c.engine === 'bullmq' || isKafka(c.engine) || isCloudQueue(c.engine) || isNats(c.engine) || isObjectStorage(c.engine) || isBroker(c.engine) || dialectOf(c.engine) === 'redis');
+			const flat =
+				list.length === 1 &&
+				(c.engine === 'bullmq' || isKafka(c.engine) || isCloudQueue(c.engine) || isNats(c.engine) || isObjectStorage(c.engine) || isBroker(c.engine) || dialectOf(c.engine) === 'redis' || dialectOf(c.engine) === 'kvstore');
 			for (const schema of list) {
 				const detail = flat || !schema.name ? c.name : `${c.name} · ${schema.name}`;
 				const context = haystack(detail);

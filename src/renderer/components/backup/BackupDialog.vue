@@ -110,7 +110,7 @@
 	);
 
 	async function chooseFile(): Promise<void> {
-		const picked = await window.api.backup.pickTarget(file.value ? file.value.split('/').pop() || suggested.value : suggested.value);
+		const picked = await window.api.backup.pickTarget(file.value ? file.value.split(/[\\/]/).pop() || suggested.value : suggested.value);
 		if (picked) file.value = picked;
 	}
 

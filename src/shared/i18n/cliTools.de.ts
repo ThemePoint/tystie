@@ -15,6 +15,10 @@ const cliToolsDe: typeof cliToolsEn = {
 	customPathUnusable: 'Der eingestellte Pfad für {tool} ist nicht nutzbar ({reason}).',
 	noVersion: 'Version unbekannt',
 	missing: '{tools} fehlt | {tools} fehlen',
+	installNotes: {
+		gcloudRepo: 'Die Google Cloud CLI kommt aus Googles eigener Paketquelle. Richte sie zuerst ein.',
+		azRepo: 'Die Azure CLI kommt aus Microsofts eigener Paketquelle. Richte sie zuerst ein.',
+	},
 	and: ' und ',
 	open: 'Werkzeuge öffnen',
 	/** Unter der Tunnel-Auswahl, wenn ein Werkzeug fehlt. */

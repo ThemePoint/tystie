@@ -156,8 +156,8 @@ export function registerAccountsIpc(): void {
 	});
 
 	// ---- Touch ID ----
-	ipcMain.handle(IPC.TOUCHID_STATUS, (_e, accountId: unknown): TouchIdStatus => {
-		const available = touchIdAvailable();
+	ipcMain.handle(IPC.TOUCHID_STATUS, async (_e, accountId: unknown): Promise<TouchIdStatus> => {
+		const available = await touchIdAvailable();
 		return { available, enabled: available && typeof accountId === 'string' && touchIdEnabled(accountId) };
 	});
 	/** Asks for the master password once more, then for the fingerprint. */

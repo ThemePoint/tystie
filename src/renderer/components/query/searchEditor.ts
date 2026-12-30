@@ -105,7 +105,11 @@ interface State {
 	triple: boolean;
 }
 
-export function searchLanguage(indices: () => string[]): Extension[] {
+/**
+ * `own`: another platform's requests in the same form (the vector databases): whole paths to complete,
+ * `{c}` standing for each collection, and the keys of its bodies.
+ */
+export function searchLanguage(indices: () => string[], own?: { paths: string[]; keys: string[] }): Extension[] {
 	const language = StreamLanguage.define<State>({
 		startState: () => ({ lineStart: true, path: false, triple: false }),
 		token(stream: StringStream, state: State) {
@@ -175,6 +179,11 @@ export function searchLanguage(indices: () => string[]): Extension[] {
 		if (method && (method[1] || context.explicit)) return { from: context.pos - method[1].length, options: METHODS.map(label => ({ label, type: 'keyword', apply: `${label} ` })), validFor: /^[A-Za-z]*$/ };
 		// The path: indices, then endpoints.
 		const path = /^\s*(GET|POST|PUT|DELETE|HEAD|PATCH)\s+(\S*)$/i.exec(before);
+		if (path && own) {
+			const names = indices();
+			const options = own.paths.flatMap(p => (p.includes('{c}') ? names.map(n => p.replace('{c}', n)) : [p])).map(label => ({ label, type: label.includes('/') ? 'function' : 'class' }));
+			return { from: context.pos - path[2].length, options, validFor: /^[\w./{}?=&$-]*$/ };
+		}
 		if (path) {
 			const segment = /[^/]*$/.exec(path[2])?.[0] ?? '';
 			const options = [...(path[2].includes('/') ? [] : indices().map(label => ({ label, type: 'class' }))), ...ENDPOINTS.map(label => ({ label, type: 'function' }))];
@@ -185,7 +194,7 @@ export function searchLanguage(indices: () => string[]): Extension[] {
 		if (from) return { from: context.pos - from[1].length, options: indices().map(label => ({ label, type: 'class' })), validFor: /^[\w.*-]*$/ };
 		// Query DSL keys inside a string.
 		const key = /"([\w.]*)$/.exec(before);
-		if (key) return { from: context.pos - key[1].length, options: DSL_KEYS.map(label => ({ label, type: 'property' })), validFor: /^[\w.]*$/ };
+		if (key) return { from: context.pos - key[1].length, options: (own?.keys ?? DSL_KEYS).map(label => ({ label, type: 'property' })), validFor: /^[\w.$]*$/ };
 		const word = context.matchBefore(/[A-Za-z_]\w*/);
 		if (!word) return null;
 		return { from: word.from, options: SQL_WORDS.map(w => ({ label: w.toUpperCase(), type: 'keyword' })), validFor: /^\w*$/ };

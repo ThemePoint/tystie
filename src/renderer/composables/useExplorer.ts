@@ -131,14 +131,23 @@ const countIn = (filter: CategoryFilter): number => connections.value.filter(c =
 const countInEnvironment = (id: string): number => connections.value.filter(c => c.environment === id && inCategory(c, activeCategory.value) && inFilters(c)).length;
 
 /**
- * Tree keys: `c:<connectionId>` and `s:<connectionId>:<schema>`. While searching, branches whose
- * hits are inside tables (not on the connection itself) open on their own so the matches are visible.
+ * Tree keys: `c:<connectionId>`, `s:<connectionId>:<schema>[:<folder or group>]`, and `o:`/`q:`/`v:`
+ * for objects, queries and virtual views. While searching, only the path to a hit opens on its own:
+ * the connection, then a schema whose hits are inside it (its tables or groups, not its own name),
+ * then the folders in it (which the search has already narrowed to the hits). A match on the
+ * connection or schema itself opens nothing, and objects, queries and virtual views never open.
  */
 function isExpanded(key: string): boolean {
 	if (expanded.has(key)) return true;
 	if (!query.value) return false;
-	const connection = connections.value.find(c => c.id === key.split(':')[1]);
-	return !!connection && !connectionMatches(connection) && visibleSchemas(connection).length > 0;
+	const [kind, connectionId] = key.split(':');
+	if (kind !== 'c' && kind !== 's') return false;
+	const connection = connections.value.find(c => c.id === connectionId);
+	if (!connection || connectionMatches(connection)) return false;
+	const hits = visibleSchemas(connection);
+	if (kind === 'c') return hits.length > 0;
+	const rest = key.slice(`s:${connectionId}:`.length);
+	return hits.some(s => !matches(s.name) && (rest === s.name || rest.startsWith(`${s.name}:`)));
 }
 
 function toggle(key: string): void {

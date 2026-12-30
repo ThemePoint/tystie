@@ -5,7 +5,10 @@ import type { NatsUi } from './nats';
 import type { CloudQueueRequest, CloudQueueResponse } from '../../shared/cloudQueue';
 import type { DocumentsRequest, DocumentsResponse } from '../../shared/documents';
 import type { MongoAdminRequest, MongoAdminResponse } from '../../shared/mongoAdmin';
+import type { SearchAdminRequest, SearchAdminResponse } from '../../shared/searchAdmin';
 import type { RedisRequest, RedisResponse } from '../../shared/redisBrowser';
+import type { KvRequest, KvResponse } from '../../shared/kvStore';
+import type { BigtableRequest, BigtableResponse } from '../../shared/bigtable';
 import type { QueueAction, QueueStatus, SchedulerRequest, SchedulerResponse, QueueMetrics, LimitsRequest, JobLookup } from '../../shared/bullmq';
 import type { Duplex } from 'node:stream';
 import type { Activity } from './activity';
@@ -18,6 +21,7 @@ import type { LoadedTls } from './tls';
 import type { ValueKind } from '../../shared/dataImport';
 import type { BoundStatement } from '../../shared/sqlParams';
 import type { TimeSeriesRequest, TimeSeriesResponse } from '../../shared/timeseries';
+import type { PlatformInfo } from '../../shared/platformInfo';
 
 /**
  * Where and how to log in, resolved before connecting: from the vault for direct connections, from a
@@ -41,6 +45,8 @@ export interface Endpoint {
 	tunneled?: boolean;
 	/** Why the tunnel could not reach the database lately, if it said so (a better error than the driver's). */
 	tunnelError?: () => string | undefined;
+	/** Secret extra fields of the connection (shared/platforms ExtraField.secret), from the vault: param → value. */
+	paramSecrets?: Record<string, string>;
 	/** Ready-made socket (Cloud SQL connector, which does TLS itself). */
 	stream?: () => Duplex;
 	/** SQL Server: Entra ID access token instead of user/password. */
@@ -96,6 +102,10 @@ export interface DriverSession {
 	queueSchedulers?(schema: string, table: string, request: SchedulerRequest): Promise<SchedulerResponse>;
 	/** Redis: the key browser (see shared/redisBrowser). */
 	redis?(request: RedisRequest): Promise<RedisResponse>;
+	/** Memcached, etcd, Consul: the key/value browser, overview and statistics (see shared/kvStore). */
+	kv?(request: KvRequest): Promise<KvResponse>;
+	/** Bigtable: the row browser and the overview (see shared/bigtable). */
+	bigtable?(request: BigtableRequest): Promise<BigtableResponse>;
 	/** Object storage: the bucket browser (see shared/objectStorage). */
 	storage?(request: StorageRequest, ui: StorageUi): Promise<StorageResponse>;
 	/** Message brokers: the queue and exchange pages (see shared/broker). */
@@ -110,11 +120,15 @@ export interface DriverSession {
 	cloudQueue?(request: CloudQueueRequest): Promise<CloudQueueResponse>;
 	/** Document databases: the document view (see shared/documents). */
 	documents?(request: DocumentsRequest): Promise<DocumentsResponse>;
+	/** Meilisearch, Typesense, Solr, CouchDB: the overview and a table's settings (see shared/searchAdmin). */
+	searchAdmin?(request: SearchAdminRequest): Promise<SearchAdminResponse>;
 	/** MongoDB: collections, indexes and validators (see shared/mongoAdmin). */
 	mongoAdmin?(request: MongoAdminRequest): Promise<MongoAdminResponse>;
 	columnCatalog(): Promise<ColumnCatalog>;
 	/** Sessions on the server; servers only (not SQLite). */
 	activity?: Activity;
+	/** What the product adds on the connection page (QuestDB's partitions, Redpanda's health, …; see shared/platformInfo). */
+	platformInfo?(): Promise<PlatformInfo>;
 	/** The performance tab (statement statistics, indexes, locks); PostgreSQL, MySQL and SQL Server. */
 	performance?: Performance;
 	/**

@@ -8,7 +8,10 @@
 		label: string;
 		/** Muted second part, shown in the list only (e.g. where something lives). */
 		detail?: string;
-		/** A heading above the first option of each group (options of a group must be next to each other). */
+		/**
+		 * A heading above the first option of each group (options of a group must be next to each other). A value
+		 * may appear in several groups (e.g. "Recently used" and its own); a search shows it once.
+		 */
 		group?: string;
 	}
 
@@ -40,7 +43,9 @@
 	/** The options shown in the list; indices (`active`) refer to this. */
 	const shown = computed(() => {
 		const needle = props.searchable ? query.value.trim().toLowerCase() : '';
-		return needle ? props.options.filter(o => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle)) : props.options;
+		if (!needle) return props.options;
+		const seen = new Set<string>();
+		return props.options.filter(o => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle) && !seen.has(o.value) && !!seen.add(o.value));
 	});
 	// Typing keeps the first match active, so Enter picks it.
 	watch(query, () => (active.value = 0));
@@ -265,7 +270,7 @@
 						:aria-activedescendant="searchable || !shown.length ? undefined : `${listId}-${active}`"
 						class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 outline-none"
 					>
-						<template v-for="(option, index) in shown" :key="option.value">
+						<template v-for="(option, index) in shown" :key="`${option.group ?? ''}\u0000${option.value}`">
 							<li v-if="startsGroup(index)" role="presentation" class="flex h-7 items-end px-2.5 pb-1 text-[11px] font-medium text-zinc-400" :class="{ 'mt-1 border-t border-zinc-100': index > 0 }">{{ option.group }}</li>
 							<li
 								:id="`${listId}-${index}`"

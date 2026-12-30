@@ -1,5 +1,5 @@
 import type { Component } from 'vue';
-import { CalendarClock, Code, Eye, ListOrdered, ListTree, Puzzle, Server, Shapes, ShieldCheck, SquareFunction, Table2, Tag, UserRound, Workflow, Zap } from 'lucide-vue-next';
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, CalendarClock, Code, Eye, FolderTree, KeyRound, Link2, ListOrdered, ListTree, Puzzle, Server, Shapes, ShieldCheck, SquareFunction, Table2, Tag, UserRound, Workflow, Zap } from 'lucide-vue-next';
 import type { ObjectKind } from '../../../shared/ipc';
 
 /** Icon per explorer folder; tables and views included. */
@@ -21,4 +21,10 @@ export const KIND_ICONS: Record<ObjectKind | 'table' | 'view', Component> = {
 	propertyKey: Tag,
 	index: ListTree,
 	constraint: ShieldCheck,
+	source: ArrowDownToLine,
+	sink: ArrowUpFromLine,
+	cluster: Boxes,
+	connection: Link2,
+	secret: KeyRound,
+	catalog: FolderTree,
 };

@@ -150,7 +150,7 @@
 		},
 	});
 	const kindLabel = (k: SourceKind): string =>
-		timeSeries.value && k === 'sql' ? t('timeseries.query') : timeSeries.value && k === 'table' ? t(dialectOf(resolved.value!.engine) === 'prometheus' ? 'timeseries.metric' : 'timeseries.measurement') : t(`boards.editor.kinds.${k}`);
+		timeSeries.value && k === 'sql' ? t('timeseries.query') : timeSeries.value && k === 'table' ? t(dialectOf(resolved.value!.engine) === 'prometheus' ? 'timeseries.metric' : dialectOf(resolved.value!.engine) === 'loki' ? 'timeseries.labelValue' : 'timeseries.measurement') : t(`boards.editor.kinds.${k}`);
 
 	const kind = computed({
 		get: () => draft.value.source.kind,
@@ -437,7 +437,7 @@
 								:default-schema="draft.source.schema"
 								:connection-id="timeSeries ? resolved?.id : undefined"
 								:ts-language="timeSeries ? draft.source.language : undefined"
-								:placeholder="t(timeSeries ? (dialectOf(resolved!.engine) === 'prometheus' ? 'query.placeholderPromql' : 'query.placeholderInflux') : 'boards.editor.sqlPlaceholder')"
+								:placeholder="t(timeSeries ? (dialectOf(resolved!.engine) === 'prometheus' ? 'query.placeholderPromql' : dialectOf(resolved!.engine) === 'loki' ? 'timeseries.placeholderLogql' : 'query.placeholderInflux') : 'boards.editor.sqlPlaceholder')"
 								@run="execute"
 							/>
 						</div>

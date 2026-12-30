@@ -26,4 +26,5 @@ export const VIEWS: Record<CloudQueueService, CqKind[]> = {
 	sqs: ['queue'],
 	pubsub: ['topic', 'subscription'],
 	servicebus: ['queue', 'topic', 'subscription'],
+	kinesis: ['stream'],
 };

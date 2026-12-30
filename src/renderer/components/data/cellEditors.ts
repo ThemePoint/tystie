@@ -90,6 +90,8 @@ export function editorFor(meta: ColumnMeta | undefined, kind: CellKind, value: s
 		return { kind: 'array', item: editorFor({ ...meta, type: itemType }, /^bool/.test(itemType) ? 'bool' : 'text', '') };
 	}
 	if (/json/.test(rawType)) return { kind: 'json', strict: true };
+	// Vectors are edited as their text ([0.1,0.2,…]), not as a number or JSON.
+	if (kind === 'vector') return { kind: 'text' };
 	if (meta?.options?.length) return { kind: 'select', options: meta.options };
 	// Booleans in the spelling the column already uses (MySQL: 1/0).
 	if (kind === 'bool') return { kind: 'select', options: boolOptions(meta, value) };

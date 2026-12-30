@@ -12,6 +12,12 @@ type Translate = (key: string) => string;
 export const NO_CATEGORY = '__none__';
 
 const defaultPort = (p: PlatformDefinition): string => (isServerPlatform(p) ? String(p.defaultPort) : '');
+/** The namespace host of an Event Hubs connection string, if it has one. */
+export function eventHubsHost(connectionString: string): string | null {
+	const match = /(?:^|;)\s*Endpoint\s*=\s*sb:\/\/([^/;\s]+)/i.exec(connectionString);
+	return match ? match[1].toLowerCase() : null;
+}
+
 const emptySsh = (): SshFormState => ({ host: '', port: '22', user: '', auth: 'agent', keyPath: '', password: '', passphrase: '', localPort: '' });
 const emptyTls = (): TlsFormState => ({ mode: '', caFile: '', certFile: '', keyFile: '', keyPassword: '' });
 const emptySsm = (): SsmFormState => ({ by: 'id', instanceId: '', instanceName: '', region: '', profile: '', localPort: '' });
@@ -57,6 +63,7 @@ export function createConnectionForm(options: { engine: PlatformId; categoryId: 
 		user: '',
 		password: '',
 		params: {},
+		paramSecrets: {},
 		filePath: '',
 		environment: '',
 		readOnly: false,
@@ -157,6 +164,16 @@ export function createConnectionForm(options: { engine: PlatformId; categoryId: 
 			// A mode the new platform can not do goes back to its default.
 			const support = tlsSupport(engine);
 			if (form.tls.mode && (!isTlsSupported(support) || !support.modes.includes(form.tls.mode))) form.tls.mode = '';
+		},
+	);
+
+	// Event Hubs: a pasted connection string names the namespace (Endpoint=sb://ns.servicebus.windows.net/).
+	watch(
+		() => form.password,
+		value => {
+			if (form.engine !== 'eventhubs' || form.host.trim()) return;
+			const host = eventHubsHost(value);
+			if (host) form.host = host;
 		},
 	);
 
@@ -412,11 +429,14 @@ export function createConnectionForm(options: { engine: PlatformId; categoryId: 
 		const ssh = input.proxy?.kind === 'ssh' ? input.proxy : undefined;
 		const { password, passphrase } = form.proxy.ssh;
 		const relay = input.proxy?.kind === 'socks5' || input.proxy?.kind === 'http' ? input.proxy : undefined;
+		const typed = Object.entries(form.paramSecrets).filter(([, value]) => value.length > 0);
+		const paramSecrets = typed.length ? Object.fromEntries(typed) : undefined;
 		return {
 			...(relay?.user && form.proxy.relay.password ? { proxyPassword: form.proxy.relay.password } : {}),
 			...(ssh?.auth === 'password' && password ? { sshPassword: password } : {}),
 			...(ssh?.auth === 'key' && passphrase ? { sshPassphrase: passphrase } : {}),
 			...(input.tls?.keyFile && form.tls.keyPassword ? { tlsKeyPassword: form.tls.keyPassword } : {}),
+			...(paramSecrets ? { paramSecrets } : {}),
 		};
 	}
 

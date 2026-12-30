@@ -12,8 +12,9 @@
 	/**
 	 * A serialized or binary value, read as a format (detected, or picked), below the field.
 	 * `editable`: the decoded content can be changed and is written back in the same format (`save` with the new stored value).
+	 * `initialFormat`: the format picked at first, when the caller knows better than detection (8 bytes that are valid text).
 	 */
-	const props = defineProps<{ value: string; editable?: boolean }>();
+	const props = defineProps<{ value: string; editable?: boolean; initialFormat?: ValueFormat }>();
 	const emit = defineEmits<{ save: [value: string] }>();
 	const { t } = useI18n();
 
@@ -43,7 +44,7 @@
 		() => (editing.value = false),
 	);
 
-	const format = ref<ValueFormat>('auto');
+	const format = ref<ValueFormat>(props.initialFormat ?? 'auto');
 	const decoded = ref<Decoded | null>(null);
 	const error = ref<string>('');
 	watch(

@@ -13,13 +13,22 @@ import log from '../logger';
 
 const blobPath = (accountId: string): string => path.join(app.getPath('userData'), 'vaults', `${accountId}.touchid`);
 
-export function touchIdAvailable(): boolean {
+export async function touchIdAvailable(): Promise<boolean> {
 	if (process.platform !== 'darwin') return false;
 	try {
-		return systemPreferences.canPromptTouchID() && safeStorage.isEncryptionAvailable();
+		return systemPreferences.canPromptTouchID() && (await safeStorage.isAsyncEncryptionAvailable());
 	} catch {
 		return false;
 	}
+}
+
+/** Writes the sealed key atomically, readable by the user only. */
+function writeBlob(accountId: string, sealed: Buffer): void {
+	const file = blobPath(accountId);
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	const tmp = `${file}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, sealed, { mode: 0o600 });
+	fs.renameSync(tmp, file);
 }
 
 export const touchIdEnabled = (accountId: string): boolean => fs.existsSync(blobPath(accountId));
@@ -41,16 +50,11 @@ async function prompt(reason: string): Promise<boolean> {
 
 /** Seals the unlocked vault's key for Touch ID, after one fingerprint to make sure it works. */
 export async function enableTouchId(reason: string): Promise<boolean> {
-	if (!touchIdAvailable()) throw new Error('Touch ID is not available');
+	if (!(await touchIdAvailable())) throw new Error('Touch ID is not available');
 	if (!(await prompt(reason))) return false;
 	const { accountId, key } = vaultKeyCopy();
 	try {
-		const sealed = safeStorage.encryptString(key.toString('base64'));
-		const file = blobPath(accountId);
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		const tmp = `${file}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, sealed, { mode: 0o600 });
-		fs.renameSync(tmp, file);
+		writeBlob(accountId, await safeStorage.encryptStringAsync(key.toString('base64')));
 	} finally {
 		key.fill(0);
 	}
@@ -62,12 +66,22 @@ export type TouchIdUnlock = 'ok' | 'cancelled' | 'unavailable';
 
 /** Fingerprint, then the stored key opens the vault. A blob that no longer fits is removed. */
 export async function unlockWithTouchId(accountId: string, reason: string): Promise<TouchIdUnlock> {
-	if (!touchIdAvailable() || !touchIdEnabled(accountId)) return 'unavailable';
+	if (!(await touchIdAvailable()) || !touchIdEnabled(accountId)) return 'unavailable';
 	if (!(await prompt(reason))) return 'cancelled';
 	let key: Buffer | null = null;
 	try {
-		key = Buffer.from(safeStorage.decryptString(fs.readFileSync(blobPath(accountId))), 'base64');
-		if (unlockVaultWithKey(accountId, key)) return 'ok';
+		// Also reads blobs sealed with the older synchronous encryptString.
+		const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(fs.readFileSync(blobPath(accountId)));
+		key = Buffer.from(result, 'base64');
+		if (unlockVaultWithKey(accountId, key)) {
+			// The keychain key was rotated (or a stronger one is available): seal it again, a failure keeps the old blob.
+			if (shouldReEncrypt)
+				await safeStorage.encryptStringAsync(result).then(
+					sealed => writeBlob(accountId, sealed),
+					err => log.warn(`[touchid] could not re-seal ${accountId}`, err),
+				);
+			return 'ok';
+		}
 		log.warn(`[touchid] stored key does not open ${accountId}; removing it`);
 	} catch (err) {
 		log.warn(`[touchid] stored key for ${accountId} is unreadable; removing it`, err);

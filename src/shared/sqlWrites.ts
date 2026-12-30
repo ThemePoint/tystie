@@ -4,6 +4,11 @@ import { isReadStatement } from './sqlStatements';
 import { analyzeMongoWrite } from './mongoWrites';
 import { analyzeCypherWrite } from './cypherWrites';
 import { analyzeRedisWrite } from './redisWrites';
+import { analyzeMemcachedWrite } from './kvStore';
+import { gridCommand, parseGridCommand } from './gridCommands';
+import { analyzeVectorWrite, isVectorEngine } from './vectorRequests';
+import { analyzeRestSql, analyzeRestWrite, isRestEngine } from './restRequests';
+import { parseSearchStatement } from './searchRequests';
 
 /**
  * What a console statement changes, for the safety checks before it runs (UPDATE / DELETE without
@@ -25,17 +30,17 @@ export interface WriteCheck {
 	/** Changes rows (INSERT, UPDATE, DELETE, MERGE, writable CTEs): what a held transaction is for. */
 	dml: boolean;
 	/** Not SQL: the console language, for the wording of the question. */
-	lang?: 'mongo' | 'cypher' | 'redis';
+	lang?: 'mongo' | 'cypher' | 'redis' | 'kv' | 'vector' | 'bigtable';
 	/** The operation as written (deleteMany, DETACH DELETE, FLUSHDB, CONFIG SET, …). */
 	op?: string;
 	/** How the count is read from countSql's result: its first cell (default), or the keys summed over INFO keyspace. */
-	countRead?: 'first' | 'keyspace';
+	countRead?: 'first' | 'keyspace' | 'curr_items' | 'rows';
 	/** A read that names the target when the statement does not (Redis: the console's database, MongoDB: the current database). */
 	targetSql?: string;
 	/** Cypher: what MATCH finds. `all`: every node, `label`: every node with the label in `target`, `pattern`: every match of `target`. */
 	scope?: 'all' | 'label' | 'pattern';
 	/** What is counted: documents (MongoDB), nodes or relationships (Cypher), keys (Redis). */
-	unit?: 'document' | 'node' | 'relationship' | 'key';
+	unit?: 'document' | 'node' | 'relationship' | 'key' | 'point' | 'row';
 }
 
 interface Token {
@@ -154,6 +159,22 @@ export function analyzeWrite(sql: string, engine: PlatformId): WriteCheck {
 	if (dialect === 'mongodb') return isReadStatement(sql, engine) ? NOTHING : analyzeMongoWrite(sql);
 	if (dialect === 'cypher') return isReadStatement(sql, engine) ? NOTHING : analyzeCypherWrite(sql);
 	if (dialect === 'redis') return isReadStatement(sql, engine) ? NOTHING : analyzeRedisWrite(sql);
+	if (engine === 'memcached') return isReadStatement(sql, engine) ? NOTHING : analyzeMemcachedWrite(sql);
+	// Qdrant, Weaviate, Milvus, Chroma: dropping and deleting by filter, counted with the platform's own count.
+	if (isVectorEngine(engine)) return analyzeVectorWrite(sql, engine);
+	// Meilisearch, Typesense, Solr, CouchDB: dropping and deleting (by request or their small SQL), counted first.
+	if (isRestEngine(engine)) {
+		if (isReadStatement(sql, engine)) return NOTHING;
+		const request = parseSearchStatement(sql);
+		return request.kind === 'rest' ? analyzeRestWrite(sql, engine) : analyzeRestSql(request.sql);
+	}
+	// Hazelcast and Ignite: clear() empties the whole structure (counted with size() first), destroy() drops it.
+	const grid = dialect === 'hazelcast' || dialect === 'ignite' ? parseGridCommand(sql) : null;
+	if (grid) {
+		const target = `${grid.kind}(${JSON.stringify(grid.name)})`;
+		if (grid.op === 'clear') return { kind: 'delete', unfiltered: true, target, countSql: gridCommand(grid.kind, grid.name, 'size'), dml: false };
+		return grid.op === 'destroy' ? { kind: 'drop', unfiltered: false, target, dml: false } : NOTHING;
+	}
 	if (!isSqlPlatform(engine) || dialectOf(engine) === 'opensearch' || isReadStatement(sql, engine)) return NOTHING;
 	const tokens = tokenize(sql, engine);
 	const top = tokens.filter(t => t.depth === 0 && !(t.kind === 'sym' && (t.text === '(' || t.text === ')')));

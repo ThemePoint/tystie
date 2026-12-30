@@ -1,5 +1,6 @@
 <script setup lang="ts">
 	import { KeyRound } from 'lucide-vue-next';
+	import type { Component } from 'vue';
 	import TreeRow from './TreeRow.vue';
 
 	/** A Redis key group (`cache:*`) with the groups below it (`cache:product:*`). */
@@ -9,11 +10,15 @@
 		/** What the row shows: the pattern without its parent's prefix. */
 		label: string;
 		count?: number;
+		/** Tooltip: the whole prefix, where the label is only its last part. */
+		title?: string;
 		children: KeyGroupNode[];
 	}
 
 	defineProps<{
 		nodes: KeyGroupNode[];
+		/** etcd and Consul: folders instead of key groups. */
+		icon?: Component;
 		muted: boolean;
 		isSelected: (name: string) => boolean;
 		isExpanded: (name: string) => boolean;
@@ -26,7 +31,8 @@
 		v-for="node in nodes"
 		:key="node.name"
 		:label="node.label"
-		:icon="KeyRound"
+		:icon="icon ?? KeyRound"
+		:title="node.title"
 		:count="node.count"
 		:muted="muted"
 		:inset="!node.children.length"
@@ -40,6 +46,7 @@
 	>
 		<KeyGroupRows
 			:nodes="node.children"
+			:icon="icon"
 			:muted="muted"
 			:is-selected="isSelected"
 			:is-expanded="isExpanded"

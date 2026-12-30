@@ -68,6 +68,8 @@ const STYLES: Partial<Record<SqlDialect, Style>> = {
 	oracle: 'colon',
 	// The Statement Execution API binds named markers only (`:b1`), no `?`.
 	databricks: 'colon',
+	// Trino and Presto: a prepared statement (EXECUTE … USING), Athena: execution parameters.
+	trino: 'qmark',
 	clickhouse: 'clickhouse',
 	// Cypher's own `$name`: bound by name, the statement stays as written.
 	cypher: 'cypher',

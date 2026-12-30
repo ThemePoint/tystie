@@ -2,6 +2,7 @@
 	import { inferIdentSpecs } from '../../../shared/paramSpecs';
 	import { computed, onBeforeUnmount, ref, watch } from 'vue';
 	import { dialectOf, isSqlPlatform, isTimeSeries } from '../../../shared/platforms';
+	import { isVectorEngine } from '../../../shared/vectorRequests';
 	import TimeRangeBar from './TimeRangeBar.vue';
 	import { runTimeSeries, saveTsSettings, tsSettings, useTimeSeriesInfo, type TsSettings } from './timeSeriesConsole';
 	import { useI18n } from 'vue-i18n';
@@ -174,29 +175,39 @@
 	// Cypher consoles pick their database the same way (Neo4j runs the statements there).
 	const showSchemaPicker = computed(
 		() =>
-			!!props.queryConsole && ((isSqlPlatform(props.connection.engine) && dialectOf(props.connection.engine) !== 'opensearch') || dialectOf(props.connection.engine) === 'cypher') && (!!consoleSchema.value || completionSchemas.value.length > 1),
+			!!props.queryConsole &&
+			((isSqlPlatform(props.connection.engine) && dialectOf(props.connection.engine) !== 'opensearch' && dialectOf(props.connection.engine) !== 'rest') || dialectOf(props.connection.engine) === 'cypher' || props.connection.engine === 'milvus' || props.connection.engine === 'chroma') &&
+			(!!consoleSchema.value || completionSchemas.value.length > 1),
 	);
 	const schemaTitle = computed(() => (schemaSwitchable(props.connection.engine) ? t('query.schemaHint') : t('query.schemaCompletionOnly')));
 	/** Format and EXPLAIN exist for SQL only (MongoDB's console speaks mongosh). */
 	const sqlConsole = computed(() => isSqlPlatform(props.connection.engine));
 	const placeholderKey = computed(() =>
-		dialectOf(props.connection.engine) === 'mongodb'
-			? 'query.placeholderMongodb'
-			: dialectOf(props.connection.engine) === 'cosmos'
-				? 'docStores.cosmosPlaceholder'
-				: dialectOf(props.connection.engine) === 'firestore'
-					? 'docStores.firestorePlaceholder'
-					: dialectOf(props.connection.engine) === 'redis'
-						? 'query.placeholderRedis'
-						: dialectOf(props.connection.engine) === 'opensearch'
-							? 'query.placeholderSearch'
-							: dialectOf(props.connection.engine) === 'cypher'
-								? 'graph.consolePlaceholder'
-								: dialectOf(props.connection.engine) === 'influxdb'
-									? 'query.placeholderInflux'
-									: dialectOf(props.connection.engine) === 'prometheus'
-										? 'query.placeholderPromql'
-										: 'query.placeholder',
+		isVectorEngine(props.connection.engine)
+			? `vector.placeholder.${props.connection.engine}`
+			: dialectOf(props.connection.engine) === 'mongodb'
+				? 'query.placeholderMongodb'
+				: dialectOf(props.connection.engine) === 'cosmos'
+					? 'docStores.cosmosPlaceholder'
+					: dialectOf(props.connection.engine) === 'firestore'
+						? 'docStores.firestorePlaceholder'
+						: dialectOf(props.connection.engine) === 'redis'
+							? 'query.placeholderRedis'
+							: dialectOf(props.connection.engine) === 'kvstore'
+								? 'kvstore.consolePlaceholder'
+								: dialectOf(props.connection.engine) === 'opensearch'
+									? 'query.placeholderSearch'
+									: dialectOf(props.connection.engine) === 'rest'
+									? `searchPlatforms.placeholder.${props.connection.engine}`
+									: dialectOf(props.connection.engine) === 'cypher'
+										? 'graph.consolePlaceholder'
+										: dialectOf(props.connection.engine) === 'influxdb'
+											? 'query.placeholderInflux'
+											: dialectOf(props.connection.engine) === 'prometheus'
+												? 'query.placeholderPromql'
+												: dialectOf(props.connection.engine) === 'loki'
+													? 'timeseries.placeholderLogql'
+													: 'query.placeholder',
 	);
 	const plan = computed(() => runner.active.value?.plan ?? null);
 	const showHistory = ref<boolean>(false);
@@ -374,7 +385,7 @@
 			<button v-if="sqlConsole" type="button" class="tool" :disabled="!ready || !text.trim()" :title="t('queryTools.explain.hint')" :aria-label="t('queryTools.explain.action')" data-testid="explain-copilot" @click="explainButton"
 				><Sparkle class="size-4"
 			/></button>
-			<button v-if="sqlConsole && dialectOf(connection.engine) !== 'opensearch'" type="button" class="tool" :disabled="!live || loading || !ready" :title="t('plan.explain')" @click="explainMenu"><Gauge class="size-4" /></button>
+			<button v-if="sqlConsole && dialectOf(connection.engine) !== 'opensearch' && dialectOf(connection.engine) !== 'rest'" type="button" class="tool" :disabled="!live || loading || !ready" :title="t('plan.explain')" @click="explainMenu"><Gauge class="size-4" /></button>
 			<button v-if="loading" type="button" class="run" :disabled="cancelling" :title="t('query.cancelHint')" @click="runner.cancel"> <Square class="size-3 fill-current" /> {{ t(cancelling ? 'query.cancelling' : 'query.cancel') }} </button>
 			<span v-else class="run-split">
 				<button type="button" class="run run-main" :disabled="!live || !ready" :title="t('query.runHint')" @click="runButton">

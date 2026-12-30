@@ -6,7 +6,9 @@ import { PERF_TIMEOUT_MS } from '../../shared/performance';
 import type { Connection as CoreConnection, FieldPacket } from 'mysql2';
 import type { Connection, QueryResult } from '../../shared/ipc';
 import { CONNECT_TIMEOUT_MS, MAX_QUERY_ROWS, param, type Driver, type Endpoint, type DriverSession, type Exec, queryResult } from './types';
-import { mysqlCatalog } from './catalog';
+import { mysqlCatalog, type Catalog, type Run } from './catalog';
+import type { PlatformInfo } from '../../shared/platformInfo';
+import { DORIS, STARROCKS, VITESS } from './mysqlCompatible';
 import { tlsOf } from './tls';
 import type { BoundStatement } from '../../shared/sqlParams';
 import { isReadStatement } from '../../shared/sqlStatements';
@@ -38,13 +40,29 @@ const OWN_MODES = { disable: 'DISABLED', prefer: 'PREFERRED', require: 'REQUIRED
  * mysql). `readOnlySession`: `set session transaction read only` is understood. `tls`: the mode when
  * the connection sets none (default PREFERRED). `activity`: the session list (processlist, KILL).
  */
-interface MysqlVariant {
+export interface MysqlVariant {
 	version(raw: string): string;
 	readOnlySession: boolean;
 	tls?(host: string): 'DISABLED' | 'PREFERRED' | 'VERIFY_IDENTITY';
 	activity: boolean;
 	performance: boolean;
+	/** Read instead of `select version()` for the header, as column `v` (StarRocks: current_version()). */
+	versionSql?: string;
+	/** A catalog of its own (StarRocks' catalogs, Vitess' keyspaces); default mysqlCatalog. */
+	catalog?(run: Run, database: string | undefined): Catalog;
+	/** What the product adds on the connection page (see shared/platformInfo). */
+	platformInfo?(run: Run, connection: Connection, endpoint: Endpoint): () => Promise<PlatformInfo>;
+	/**
+	 * Names the server gives for databases that are not the ones to query (Vitess: the shard's backing
+	 * database `vt_<keyspace>_<shard>` in information_schema and database()), mapped back to those
+	 * (the keyspace). Applied to schema columns of every result, so foreign keys, structure and the
+	 * console's catalog queries name the keyspace too. Read once on connect.
+	 */
+	schemaAlias?(run: Run, connection: Connection): Promise<(name: string) => string>;
 }
+
+/** Result columns that hold a database name (information_schema's *_schema, database(), SHOW's Db). */
+const SCHEMA_COLUMN = /(^|_)(schema|db|database)$|^database\(\)$/i;
 const MYSQL: MysqlVariant = {
 	version: raw => `${/mariadb/i.test(raw) ? 'MariaDB' : 'MySQL'} ${raw.replace(/-MariaDB.*$/i, '')}`.trim(),
 	readOnlySession: true,
@@ -66,6 +84,9 @@ const MYSQL_VARIANTS: Partial<Record<Connection['engine'], MysqlVariant>> = {
 	planetscale: { version: raw => `PlanetScale (MySQL ${raw.replace(/-.*$/, '')})`, readOnlySession: false, tls: () => 'VERIFY_IDENTITY', activity: false, performance: false },
 	// SingleStore Cloud (*.svc.singlestore.com) requires TLS with public certificates; self-hosted: TLS if offered.
 	singlestore: { version: raw => `SingleStore (MySQL ${raw})`, readOnlySession: false, tls: host => (/\.svc\.singlestore\.com$/i.test(host) ? 'VERIFY_IDENTITY' : 'PREFERRED'), activity: false, performance: false },
+	starrocks: STARROCKS,
+	doris: DORIS,
+	vitess: VITESS,
 };
 
 const noTlsOnServer = (err: unknown): boolean => /does not support secure connection|HANDSHAKE_NO_SSL_SUPPORT/i.test(`${(err as { code?: string }).code ?? ''} ${(err as Error).message ?? ''}`);
@@ -157,14 +178,30 @@ export const mysqlDriver: Driver = {
 		};
 		const conn = await connectWith();
 		conn.on('error', () => undefined);
-		const [[version]] = await conn.query<mysql.RowDataPacket[]>('select version() as v');
+		const versionOf = async (sql: string): Promise<mysql.RowDataPacket | undefined> => (await conn.query<mysql.RowDataPacket[]>(sql))[0][0];
+		// A product's own version query may be missing in older releases: then version() as everywhere.
+		const version = variant.versionSql ? await versionOf(variant.versionSql).catch(() => versionOf('select version() as v')) : await versionOf('select version() as v');
 		const isMaria = /mariadb/i.test(String(version?.v));
 		if (connection.readOnly && variant.readOnlySession) await conn.query('set session transaction read only');
-		const run = async (sql: string): Promise<Record<string, unknown>[]> => (await conn.query<mysql.RowDataPacket[]>(sql))[0];
+		const rawRun = async (sql: string): Promise<Record<string, unknown>[]> => (await conn.query<mysql.RowDataPacket[]>(sql))[0];
+		const alias = variant.schemaAlias ? await variant.schemaAlias(rawRun, connection).catch(() => undefined) : undefined;
+		const run = !alias
+			? rawRun
+			: async (sql: string): Promise<Record<string, unknown>[]> => {
+					const rows = await rawRun(sql);
+					return Array.isArray(rows) ? rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && SCHEMA_COLUMN.test(k) ? alias(v) : v]))) : rows;
+				};
+		/** The same in a statement's result (the console, the data page's helpers that go through query). */
+		const aliased = (out: Streamed): Streamed => {
+			if (!alias || !out.fields) return out;
+			const at = out.fields.flatMap((f, i) => (SCHEMA_COLUMN.test(f) ? [i] : []));
+			if (!at.length) return out;
+			return { ...out, rows: out.rows.map(r => r.map((v, i) => (typeof v === 'string' && at.includes(i) ? alias(v) : v))) };
+		};
 		/** The performance tab's reads (fixed SELECTs and SHOWs), SELECTs stopped by the server after the timeout. */
 		const inspect = (sql: string): Promise<Record<string, unknown>[]> =>
 			run(!/^\s*select\b/i.test(sql) ? sql : isMaria ? `set statement max_statement_time = ${PERF_TIMEOUT_MS / 1000} for ${sql}` : sql.replace(/^\s*select\b/i, `select /*+ MAX_EXECUTION_TIME(${PERF_TIMEOUT_MS}) */`));
-		const catalog = mysqlCatalog(run, connection.database || undefined);
+		const catalog = (variant.catalog ?? mysqlCatalog)(run, connection.database || undefined);
 		return {
 			serverVersion: variant.version(String(version?.v ?? '')),
 			ping: () => conn.ping(),
@@ -176,6 +213,7 @@ export const mysqlDriver: Driver = {
 			columnCatalog: () => catalog.columns(),
 			...(variant.activity ? { activity: mysqlActivity(run) } : {}),
 			...(variant.performance ? { performance: mysqlPerformance(inspect) } : {}),
+			...(variant.platformInfo ? { platformInfo: variant.platformInfo(run, connection, endpoint) } : {}),
 			async transaction(work: (exec: Exec) => Promise<void>) {
 				await conn.beginTransaction();
 				try {
@@ -198,13 +236,13 @@ export const mysqlDriver: Driver = {
 				// A read is limited by the server (sql_select_limit), so a big table is not sent whole just to be
 				// cut here. The three commands are queued back to back on the connection, so nothing else runs
 				// between them; a LIMIT in the statement itself still wins.
-				if (!isReadStatement(sql, 'mysql')) return result(await streamQuery(core, sql, maxRows, bound));
+				if (!isReadStatement(sql, 'mysql')) return result(aliased(await streamQuery(core, sql, maxRows, bound)));
 				const limit = conn.query(`set session sql_select_limit = ${Math.floor(maxRows) + 1}`);
 				const read = streamQuery(core, sql, maxRows, bound);
 				const reset = conn.query('set session sql_select_limit = default');
 				await limit.catch(() => undefined);
 				try {
-					return result(await read);
+					return result(aliased(await read));
 				} finally {
 					await reset.catch(() => undefined);
 				}

@@ -22,8 +22,15 @@ import docStoresDe from './docStores.de';
 import cloudQueueDe from './cloudQueue.de';
 import timeseriesDe from './timeseries.de';
 import natsDe from './nats.de';
+import kvstoreDe from './kvstore.de';
+import bigtableDe from './bigtable.de';
 import transportsDe from './transports.de';
 import platformDe from './platform.de';
+import trinoDe from './trino.de';
+import spannerDe from './spanner.de';
+import vectorDe from './vector.de';
+import searchPlatformsDe from './searchPlatforms.de';
+import compatDe from './compat.de';
 import type en from './en';
 
 const de: typeof en = {
@@ -474,6 +481,8 @@ const de: typeof en = {
 				brotli: 'Brotli',
 				deflate: 'Deflate (zlib)',
 				deflateRaw: 'Deflate (raw)',
+				int64: '64-Bit-Ganzzahl (Big-Endian)',
+				float64: '64-Bit-Gleitkommazahl (Big-Endian)',
 				protobuf: 'Protobuf (ohne Schema)',
 			},
 		},
@@ -661,6 +670,7 @@ const de: typeof en = {
 			kafkaTopic: 'Topics',
 			cloudTopic: 'Topics',
 			cloudSubscription: 'Subscriptions',
+			cloudStream: 'Streams',
 			internalTopic: 'Interne Topics',
 			consumerGroup: 'Consumer Groups',
 			bucket: 'Buckets',
@@ -677,6 +687,10 @@ const de: typeof en = {
 			metric: 'Metriken',
 			index: 'Indizes',
 			aliasOrStream: 'Aliase & Data Streams',
+			core: 'Cores und Collections',
+			database: 'Datenbanken',
+			alias: 'Aliase',
+			designView: 'Views',
 			nodeLabel: 'Knoten-Labels',
 			relationshipType: 'Beziehungstypen',
 			propertyKey: 'Property-Keys',
@@ -695,6 +709,12 @@ const de: typeof en = {
 			foreignServer: 'Fremdserver',
 			eventTrigger: 'Event-Trigger',
 			language: 'Sprachen',
+			source: 'Sources',
+			sink: 'Sinks',
+			cluster: 'Cluster',
+			connection: 'Verbindungen',
+			secret: 'Secrets',
+			catalog: 'Kataloge',
 		},
 		databaseObjects: 'Datenbank-Objekte',
 		virtualViews: 'Virtuelle Views',
@@ -783,6 +803,9 @@ const de: typeof en = {
 		connectedLatency: 'Verbunden · {ms} ms',
 	},
 	authMethod: {
+		apiKey: 'API-Key',
+		apiKeySecret: 'API-Key und Secret',
+		aclToken: 'ACL-Token',
 		natsLogin: 'Anmeldung',
 		accountKey: 'Account-Key',
 		authToken: 'Auth-Token',
@@ -804,6 +827,7 @@ const de: typeof en = {
 	},
 	connectionDialog: {
 		platformGroups: {
+			recent: 'Zuletzt verwendet',
 			graph: 'Graph',
 			relational: 'Relational',
 			analytics: 'Analytics & Data Warehouse',
@@ -813,14 +837,18 @@ const de: typeof en = {
 			storage: 'Object Storage',
 			search: 'Suche',
 			timeSeries: 'Zeitreihen',
+			vector: 'Vektordatenbanken',
 		},
 		fields: {
 			endpoint: 'Endpoint',
 			workspaceHost: 'Workspace-Host',
 			httpPath: 'HTTP-Pfad',
 			catalog: 'Katalog',
+			spannerInstance: 'Instanz',
+			spannerDatabase: 'Datenbank',
 			databricksLogin: 'Anmelden mit',
 			databricksToken: 'Personal Access Token',
+			aclToken: 'ACL-Token',
 			natsAuth: 'Anmelden mit',
 			natsUserPassword: 'Benutzer und Passwort',
 			natsToken: 'Token',
@@ -840,6 +868,13 @@ const de: typeof en = {
 			bucket: 'Bucket',
 			keyspace: 'Keyspace',
 			dataCenter: 'Rechenzentrum',
+			clusterName: 'Clustername',
+			moreMembers: 'Weitere Member',
+			hzRouting: 'Verbindungen',
+			hzRoutingAll: 'Zu jedem Member (Smart Routing)',
+			hzRoutingOne: 'Nur zu diesem Member (für Tunnel und NAT)',
+			sqlSchema: 'SQL-Schema',
+			moreNodes: 'Weitere Knoten',
 			boltProtocol: 'Protokoll',
 			boltRouting: 'neo4j:// (Routing, Cluster und Aura)',
 			boltDirect: 'bolt:// (ein Server)',
@@ -858,6 +893,9 @@ const de: typeof en = {
 			location: 'Region',
 			vhost: 'Vhost',
 			pathPrefix: 'Pfad-Präfix',
+			couchLogin: 'Anmeldung',
+			couchLoginBasic: 'Basic Auth bei jeder Anfrage',
+			couchLoginCookie: 'Session-Cookie (_session)',
 			bootstrapServer: 'Bootstrap-Server',
 			moreBrokers: 'Weitere Bootstrap-Server',
 			tls: 'TLS',
@@ -879,6 +917,8 @@ const de: typeof en = {
 			cosmosKey: 'Kontoschlüssel oder Verbindungszeichenfolge',
 			databaseId: 'Datenbank-ID',
 			emulatorHost: 'Emulator-Host',
+			bigtableInstance: 'Instanz',
+			bigtableAppProfile: 'App-Profil',
 			connectionString: 'Verbindungszeichenfolge',
 			managementPort: 'Admin-Port des Emulators',
 			indexPattern: 'Index-Muster',
@@ -893,6 +933,21 @@ const de: typeof en = {
 			organization: 'Organisation',
 			passwordOrToken: 'Passwort (ohne Benutzer: Bearer-Token)',
 			httpHeaders: 'Weitere HTTP-Header',
+			apiKey: 'API-Key',
+			apiSecret: 'API-Secret',
+			adminApi: 'Admin API',
+			schemaRegistry: 'Schema Registry',
+			schemaRegistryKey: 'Schema-Registry-Key',
+			schemaRegistrySecret: 'Schema-Registry-Secret',
+			vtctld: 'vtgate/vtctld HTTP (optional)',
+			motherduckDatabase: 'Datenbank',
+			tenant: 'Tenant',
+			lokiTenant: 'Mandant (X-Scope-OrgID)',
+			trinoLogin: 'Anmelden mit',
+			trinoBasic: 'Benutzer und Passwort (HTTPS)',
+			trinoJwt: 'JWT (Bearer-Token)',
+			workgroup: 'Arbeitsgruppe',
+			outputLocation: 'Ergebnisablage (S3)',
 		},
 		environment: 'Umgebung',
 		readOnly: 'Nur lesen',
@@ -2402,6 +2457,32 @@ const de: typeof en = {
 			idleSince: 'Untätig seit',
 		},
 	},
+	gridCluster: {
+		title: 'Cluster',
+		refresh: 'Aktualisieren',
+		loading: 'Wird geladen…',
+		unavailable: 'Die Cluster-Member sind nicht verfügbar.',
+		members: 'Member',
+		dataMembers: 'Daten-Member',
+		liteMembers: 'Lite-Member',
+		serverNodes: 'Server-Knoten',
+		clientNodes: 'Client-Knoten',
+		version: 'Version',
+		member: 'Member',
+		node: 'Knoten',
+		address: 'Adresse',
+		role: 'Rolle',
+		uptime: 'Laufzeit',
+		dataRegion: 'Data Region',
+		offHeap: 'Off-Heap',
+		used: 'Belegt',
+		noMemory: 'Speicher- und CPU-Werte sind nicht Teil des Hazelcast-Client-Protokolls. Das Management Center zeigt sie.',
+		attention: {
+			heap: 'Heap von {member} ist zu {share} belegt',
+			region: 'Data Region {region} ist zu {share} belegt',
+			versions: 'Member laufen mit verschiedenen Versionen: {versions}',
+		},
+	},
 	searchCluster: {
 		title: 'Cluster',
 		refresh: 'Aktualisieren',
@@ -2598,9 +2679,21 @@ const de: typeof en = {
 	timeseries: timeseriesDe,
 	/** The NATS dashboard: own file, see nats.de.ts. */
 	nats: natsDe,
+	/** Memcached, etcd, Consul: own file, see kvstore.en.ts. */
+	kvstore: kvstoreDe,
+	/** Google Cloud Bigtable: eigene Datei, siehe bigtable.de.ts. */
+	bigtable: bigtableDe,
 	transports: transportsDe,
 	/** Windows and Linux variants of a few texts: own file, see platform.de.ts. */
 	platform: platformDe,
+	/** Trino and Presto: the cluster card, see trino.de.ts. */
+	trino: trinoDe,
+	/** Google Cloud Spanner: the overview card, see spanner.de.ts. */
+	spanner: spannerDe,
+	vector: vectorDe,
+	searchPlatforms: searchPlatformsDe,
+	/** QuestDB, CrateDB, Materialize, … : what they add to the connection page, see compat.de.ts. */
+	compat: compatDe,
 };
 
 export default de;

@@ -71,6 +71,12 @@ export const PROXY_TOOLS: Partial<Record<string, CliTool[]>> = {
 };
 
 /** The CLI the cloud import asks; nothing there works without it. */
+/**
+ * What to know besides the commands (i18n `cliTools.installNotes`): on Linux, gcloud and the Azure CLI come
+ * from Google's and Microsoft's own package repositories, not from the distribution.
+ */
+export const cliInstallNote = (tool: CliTool, os: OsPlatform): 'gcloudRepo' | 'azRepo' | null => (os !== 'linux' ? null : tool === 'gcloud' ? 'gcloudRepo' : tool === 'az' ? 'azRepo' : null);
+
 export const IMPORT_TOOLS: Record<CloudImportProvider, CliTool> = { gcp: 'gcloud', aws: 'aws', azure: 'az' };
 
 /**

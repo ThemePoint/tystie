@@ -8,6 +8,11 @@ const platformEn = {
 		win32: 'Locks as soon as the computer sleeps or the screen is locked.',
 		linux: 'Locks as soon as the computer goes to sleep.',
 	},
+	/** backup.install: how to get a missing backup tool. */
+	install: {
+		win32: 'Install it, for example with winget, then try again',
+		linux: 'Install it, for example with your package manager, then try again',
+	},
 };
 
 export default platformEn;

@@ -7,7 +7,7 @@ import type { Statement } from './sqlStatements';
  * pure helpers both sides share (ranges, steps, macros, which statements write).
  */
 
-export const TS_LANGUAGES = ['flux', 'influxql', 'sql', 'promql', 'lineProtocol'] as const;
+export const TS_LANGUAGES = ['flux', 'influxql', 'sql', 'promql', 'logql', 'lineProtocol'] as const;
 export type TsLanguage = (typeof TS_LANGUAGES)[number];
 
 /** Relative ranges offered in the pickers ("last 1h"). */
@@ -150,8 +150,9 @@ const INFLUX_WRITES_IN_READ = /\binto\b/i;
  * with to() / experimental.to() / sql.to(), InfluxQL and SQL when they start like a query (SELECT …
  * INTO writes), line protocol never.
  */
-export function isTimeSeriesRead(text: string, dialect: 'influxdb' | 'prometheus'): boolean {
-	if (dialect === 'prometheus') return true;
+export function isTimeSeriesRead(text: string, dialect: 'influxdb' | 'prometheus' | 'loki'): boolean {
+	// PromQL and LogQL only read (Loki is written to by its push API, not by queries).
+	if (dialect !== 'influxdb') return true;
 	const code = text
 		.replace(/\/\/[^\n]*/g, ' ')
 		.replace(/--[^\n]*/g, ' ')
@@ -163,10 +164,10 @@ export function isTimeSeriesRead(text: string, dialect: 'influxdb' | 'prometheus
 }
 
 /**
- * Splits a console's text: PromQL at blank lines (one expression per paragraph, `#` lines are
+ * Splits a console's text: PromQL and LogQL at blank lines (one expression per paragraph, `#` lines are
  * comments), Flux as one script, everything else (InfluxQL, SQL, line protocol) by the SQL splitter.
  */
-export function splitTimeSeries(source: string, dialect: 'influxdb' | 'prometheus'): Statement[] | null {
+export function splitTimeSeries(source: string, dialect: 'influxdb' | 'prometheus' | 'loki'): Statement[] | null {
 	if (dialect === 'influxdb' && !looksLikeFlux(source)) return null;
 	if (dialect === 'influxdb') {
 		const text = source.trim();
@@ -208,7 +209,7 @@ export interface TimeSeriesQuery {
 	maxRows?: number;
 }
 
-/** Prometheus' read endpoints the editor's completion asks (labels, label values, metadata, series). */
+/** Prometheus' and Loki's read endpoints the editor's completion asks (labels, label values, metadata, series). */
 export const PROM_API_PATHS = /^(labels|label\/[A-Za-z_][A-Za-z0-9_]*\/values|metadata|series|query_exemplars)$/;
 
 export type TimeSeriesRequest =
@@ -224,7 +225,7 @@ export type TimeSeriesRequest =
 
 export interface TimeSeriesInfo {
 	op: 'info';
-	product: 'influxdb' | 'prometheus';
+	product: 'influxdb' | 'prometheus' | 'loki';
 	/** InfluxDB: `v2` (OSS 2.x, Cloud TSM), `v3` (Core, Enterprise) or `serverless` (Cloud Serverless, Dedicated). */
 	mode?: 'v2' | 'v3' | 'serverless';
 	version: string;
@@ -297,7 +298,27 @@ export interface InfluxStatus {
 	health?: string;
 }
 
-export type TimeSeriesStatus = PromStatus | InfluxStatus;
+/**
+ * Grafana Loki on the connection page: build, readiness, and what the last hour holds (index stats
+ * over every stream). Each part is null when the server does not offer it, with the reason in `missing`.
+ */
+export interface LokiStatus {
+	op: 'status';
+	product: 'loki';
+	build: { version: string; revision: string; branch: string; goVersion: string } | null;
+	/** What /ready answers: `ready`, or why not (ingesters still joining the ring, …). */
+	ready: string | null;
+	labels: string[] | null;
+	lastHour: { streams: number; chunks: number; entries: number; bytes: number } | null;
+	/** Streams with the most entries in the last hour, by their labels. */
+	topStreams: { labels: string; entries: number }[] | null;
+	missing: Record<string, string>;
+}
+
+/** The dialect name the read and split helpers take for a time-series platform's dialect. */
+export const tsDialect = (dialect: string): 'influxdb' | 'prometheus' | 'loki' => (dialect === 'influxdb' ? 'influxdb' : dialect === 'loki' ? 'loki' : 'prometheus');
+
+export type TimeSeriesStatus = PromStatus | InfluxStatus | LokiStatus;
 
 export type TimeSeriesResponse = { op: 'query'; result: QueryResult } | { op: 'write'; points: number } | TimeSeriesInfo | TimeSeriesStatus | { op: 'api'; data: unknown };
 

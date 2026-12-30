@@ -2,7 +2,7 @@ import { cqNode, CQ_MESSAGE_SHOW_BYTES, type CqEntityRow, type CqKind, type CqMe
 import type { DriverSession } from './types';
 
 /**
- * What the SQS, Pub/Sub and Service Bus drivers share: the parts of a session they do not have (no
+ * What the SQS, Pub/Sub, Service Bus and Kinesis drivers share: the parts of a session they do not have (no
  * SQL, no tables to read), message bodies as text or base64, and the table names of the dashboard.
  */
 
@@ -21,10 +21,10 @@ export const QUEUE_SESSION_STUBS = {
 } satisfies Partial<DriverSession>;
 
 /** The node a dashboard table names, or an error when it is no queue, topic or subscription (of the kinds given). */
-export function nodeOf(table: string, kinds: readonly CqKind[]): CqNode {
+export function nodeOf<K extends CqKind>(table: string, kinds: readonly K[]): CqNode & { kind: K } {
 	const node = cqNode(table);
-	if (!node || !node.name || !kinds.includes(node.kind)) throw new Error('Unknown queue, topic or subscription');
-	return node;
+	if (!node || !node.name || !(kinds as readonly CqKind[]).includes(node.kind)) throw new Error('Unknown queue, topic, subscription or stream');
+	return node as CqNode & { kind: K };
 }
 
 /** A row with nothing known yet. */

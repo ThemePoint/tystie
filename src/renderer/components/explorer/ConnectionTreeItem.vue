@@ -6,6 +6,9 @@
 	import { natsNode } from '../../../shared/nats';
 	import { isCloudQueue } from '../../../shared/platforms';
 	import { cqNode } from '../../../shared/cloudQueue';
+	import { isKvStore } from '../../../shared/platforms';
+	import { REST_TABLE_WORD, REST_VIEW_WORD, isRestEngine } from '../../../shared/restRequests';
+	import { KV_ALL } from '../../../shared/kvStore';
 	import { Radio, Rss } from 'lucide-vue-next';
 	import { Logs, Server as ServerIcon, UsersRound } from 'lucide-vue-next';
 	import { formatBytes, formatCompact, formatCount } from '../../format';
@@ -54,6 +57,7 @@
 	import { useLogs } from '../../composables/useLogs';
 	import { KIND_ICONS } from './objectKinds';
 	import KeyGroupRows, { type KeyGroupNode } from './KeyGroupRows.vue';
+	import KvScopeRows from './KvScopeRows.vue';
 	import FirestoreTreeRows from './FirestoreTreeRows.vue';
 	import { splitQueue } from '../../../shared/bullmq';
 
@@ -100,22 +104,26 @@
 	const ALL_KEYS = '*';
 	/** Tables are called what the database calls them: collections (MongoDB), key groups (Redis). */
 	const tableWord = computed(() =>
-		isObjectStorage(props.connection.engine)
+		isKvStore(props.connection.engine)
+			? 'kvKeys'
+			: isObjectStorage(props.connection.engine)
 			? 'bucket'
 			: isBroker(props.connection.engine)
 				? 'broker'
 				: props.connection.engine === 'bullmq'
 					? 'queue'
+					: isRestEngine(props.connection.engine)
+					? REST_TABLE_WORD[props.connection.engine]
 					: ({ mongodb: 'collection', couchbase: 'collection', firestore: 'collection', cosmos: 'container', redis: 'keyGroup', opensearch: 'index', cypher: 'nodeLabel' }[dialectOf(props.connection.engine) as string] ?? 'table'),
 	);
 	// OpenSearch: indices, and aliases with data streams as its views.
 	// Neo4j: node labels, and relationship types as its views.
 	const folderLabel = (kind: string): string =>
-		t(`explorer.kinds.${kind === 'table' ? tableWord.value : kind === 'view' && tableWord.value === 'index' ? 'aliasOrStream' : kind === 'view' && tableWord.value === 'nodeLabel' ? 'relationshipType' : kind}`);
+		t(`explorer.kinds.${kind === 'table' ? tableWord.value : kind === 'view' && isRestEngine(props.connection.engine) ? REST_VIEW_WORD[props.connection.engine] : kind === 'view' && tableWord.value === 'index' ? 'aliasOrStream' : kind === 'view' && tableWord.value === 'nodeLabel' ? 'relationshipType' : kind}`);
 	/** Kafka's folders: topics (Kafka's own ones apart) and consumer groups. */
 	const KAFKA_ICONS: Record<string, Component> = { kafkaTopic: Logs, internalTopic: Logs, consumerGroup: UsersRound };
 	/** SQS, Pub/Sub, Service Bus: topics and subscriptions (queues use the queue folder). */
-	const CLOUD_QUEUE_ICONS: Record<string, Component> = { cloudTopic: Radio, cloudSubscription: Rss };
+	const CLOUD_QUEUE_ICONS: Record<string, Component> = { cloudTopic: Radio, cloudSubscription: Rss, cloudStream: Logs };
 	/** NATS: the server, then streams, key/value buckets and object stores. */
 	const NATS_ICONS: Record<string, Component> = { natsServer: ServerIcon, natsStream: Logs, natsKv: KeyRound, natsObject: Archive };
 	const folderIcon = (kind: string): Component => KAFKA_ICONS[kind] ?? NATS_ICONS[kind] ?? CLOUD_QUEUE_ICONS[kind] ?? otherFolderIcon(kind);
@@ -177,6 +185,7 @@
 	function foldersOf(schema: SchemaInfo): { kind: string; items: { name: string; label?: string; detail?: string; table?: boolean; scheduler?: { table: string; id: string; cron: boolean } }[] }[] {
 		if (isKafka(props.connection.engine)) return kafkaFolders(schema);
 		if (isNats(props.connection.engine)) return natsFolders(schema);
+		if (isKvStore(props.connection.engine)) return [];
 		if (isCloudQueue(props.connection.engine)) return cloudQueueFolders(schema);
 		// RabbitMQ: the vhost's queues (with their messages), exchanges (with their type), then who is
 		// connected, the policies (with their pattern) and the shovels (with their state).
@@ -282,14 +291,15 @@
 			detail: [x.note, x.rowEstimate ? formatCompact(x.rowEstimate) : ''].filter(Boolean).join(' · ') || undefined,
 			table: true,
 		});
-		const of = (kind: 'queue' | 'topic' | 'subscription') => schema.tables.filter(x => cqNode(x.name)?.kind === kind).map(item);
+		const of = (kind: 'queue' | 'topic' | 'subscription' | 'stream') => schema.tables.filter(x => cqNode(x.name)?.kind === kind).map(item);
 		const folders = [
 			{ kind: 'queue', items: of('queue') },
 			{ kind: 'cloudTopic', items: of('topic') },
 			{ kind: 'cloudSubscription', items: of('subscription') },
+			{ kind: 'cloudStream', items: of('stream') },
 		];
 		// SQS has queues only, Pub/Sub topics and subscriptions only: empty folders of the other kinds are left out.
-		const kinds = props.connection.engine === 'sqs' ? ['queue'] : props.connection.engine === 'pubsub' ? ['cloudTopic', 'cloudSubscription'] : ['queue', 'cloudTopic', 'cloudSubscription'];
+		const kinds = props.connection.engine === 'sqs' ? ['queue'] : props.connection.engine === 'pubsub' ? ['cloudTopic', 'cloudSubscription'] : props.connection.engine === 'kinesis' ? ['cloudStream'] : ['queue', 'cloudTopic', 'cloudSubscription'];
 		return folders.filter(f => kinds.includes(f.kind));
 	}
 	/** Redis key groups nested by prefix: `cache:product:*` below `cache:*`, labelled `product:*` there. */
@@ -306,6 +316,21 @@
 				node.label = node.name.slice(cut + 1);
 				parent.children.push(node);
 			} else roots.push(node);
+		}
+		return roots;
+	}
+	/** etcd, Consul: folders as a file tree, `/config/app/` below `/config/`, labelled `app` (the whole prefix as tooltip). */
+	function folderTree(schema: SchemaInfo): KeyGroupNode[] {
+		const nodes = new Map<string, KeyGroupNode>(schema.tables.filter(x => x.name !== KV_ALL).map(g => [g.name, { name: g.name, label: g.name, title: g.name, count: g.rowEstimate, children: [] }]));
+		const roots: KeyGroupNode[] = [];
+		for (const node of nodes.values()) {
+			// `/config/app/` → parent `/config/`; a leading `/` is no level of its own.
+			const body = node.name.slice(0, -1);
+			const cut = body.lastIndexOf('/');
+			const parent = cut > 0 ? nodes.get(body.slice(0, cut + 1)) : undefined;
+			node.label = body.slice(cut + 1);
+			if (parent) parent.children.push(node);
+			else roots.push(node);
 		}
 		return roots;
 	}
@@ -332,7 +357,7 @@
 	);
 	/** Renders only its children: a schema level that is left out. */
 	const PassThrough: FunctionalComponent = (_props, { slots }) => slots.default?.();
-	const hasObjects = computed(() => queries.value && dialectOf(props.connection.engine) !== 'sqlite');
+	const hasObjects = computed(() => queries.value && dialectOf(props.connection.engine) !== 'sqlite' && !isKvStore(props.connection.engine));
 	const objectGroups = computed(() => objects.get(id.value));
 	/** RabbitMQ lists its users right under the connection, loaded as soon as it is connected. */
 	const brokerUsers = computed(() => isBroker(props.connection.engine));
@@ -417,116 +442,164 @@
 			</div>
 
 			<!-- BullMQ: one database, so its queues sit right under the connection (no db0 row). -->
-			<component
-				:is="flatSchema ? PassThrough : TreeRow"
-				v-for="schema in schemas"
-				:key="schema.name"
-				v-bind="
-					flatSchema
-						? {}
-						: {
-								label: schema.name,
-								icon: Layers,
-								count: countOf(schema),
-								muted: !live,
-								expandable: true,
-								expanded: isExpanded(key.schema(schema.name)),
-								onSelect: () => openBranch(key.schema(schema.name)),
-								onContextmenu: (event: MouseEvent) => menus.schema(event, schema.name),
-							}
-				"
-			>
-				<TreeRow
-					v-if="allKeysOf(schema)"
-					:label="t('explorer.allKeys')"
-					:icon="Rows3"
-					inset
-					:count="allKeysOf(schema)?.rowEstimate"
-					:muted="!live"
-					:selected="isSelectedTable(schema.name, ALL_KEYS)"
-					@select="openTable(schema.name, ALL_KEYS)"
-					@contextmenu="menus.table($event, schema.name, ALL_KEYS)"
-				/>
-				<!-- Object storage: the buckets right under the connection, no folder around them. -->
-				<template v-if="tableWord === 'bucket'">
-					<TreeRow
-						v-for="bucket in schema.tables"
-						:key="bucket.name"
-						:label="bucket.name"
-						:icon="Archive"
-						:muted="!live"
-						:selected="isSelectedTable(schema.name, bucket.name)"
-						@select="openTable(schema.name, bucket.name)"
-						@contextmenu="menus.table($event, schema.name, bucket.name)"
-					/>
-					<p v-if="live && !schema.tables.length" class="px-2 py-1.5 text-xs text-zinc-400">{{ t('explorer.noBuckets') }}</p>
-				</template>
-				<TreeRow
-					v-for="folder in tableWord === 'bucket' ? [] : foldersOf(schema)"
-					:key="folder.kind"
-					:label="folderLabel(folder.kind)"
-					:icon="folderIcon(folder.kind)"
-					:count="folder.kind === 'table' && tableWord === 'keyGroup' ? keyGroupTree(schema).length : folder.items.length"
-					:muted="!live"
-					expandable
-					:expanded="isExpanded(key.folder(schema.name, folder.kind))"
-					@select="openBranch(key.folder(schema.name, folder.kind))"
-					@contextmenu="folder.kind === 'table' && (tableWord === 'table' || dialectOf(connection.engine) === 'mongodb') && menus.tablesFolder($event, schema.name)"
+			<!-- Consul with several datacenters, partitions or namespaces: a level per kind above each Keys node. -->
+			<KvScopeRows v-slot="{ schema }" :schemas="schemas" :connection-id="id" :muted="!live">
+				<component
+					:is="flatSchema ? PassThrough : TreeRow"
+					:key="schema.name"
+					v-bind="
+						flatSchema
+							? {}
+							: {
+									// Memcached, etcd, Consul: one Keys node around all keys and the groups or folders.
+									label: tableWord === 'kvKeys' ? t('kvstore.keysNode') : schema.name,
+									icon: tableWord === 'kvKeys' ? KeyRound : Layers,
+									count: tableWord === 'kvKeys' ? schema.tables.find(x => x.name === KV_ALL)?.rowEstimate : countOf(schema),
+									muted: !live,
+									expandable: true,
+									expanded: isExpanded(key.schema(schema.name)),
+									onSelect: () => openBranch(key.schema(schema.name)),
+									onContextmenu: (event: MouseEvent) => tableWord !== 'kvKeys' && menus.schema(event, schema.name),
+								}
+					"
 				>
-					<KeyGroupRows
-						v-if="folder.kind === 'table' && tableWord === 'keyGroup'"
-						:nodes="keyGroupTree(schema)"
+					<TreeRow
+						v-if="allKeysOf(schema)"
+						:label="t('explorer.allKeys')"
+						:icon="Rows3"
+						inset
+						:count="allKeysOf(schema)?.rowEstimate"
 						:muted="!live"
-						:is-selected="name => isSelectedTable(schema.name, name)"
-						:is-expanded="name => isExpanded(key.group(schema.name, name))"
-						@open="name => openTable(schema.name, name)"
-						@toggle="name => toggle(key.group(schema.name, name))"
-						@contextmenu="(event, name) => menus.table(event, schema.name, name)"
+						:selected="isSelectedTable(schema.name, ALL_KEYS)"
+						@select="openTable(schema.name, ALL_KEYS)"
+						@contextmenu="menus.table($event, schema.name, ALL_KEYS)"
 					/>
-					<template v-for="item in folder.kind === 'table' && tableWord === 'keyGroup' ? [] : folder.items" :key="item.name + (item.detail ?? '')">
+					<!-- Memcached: all keys and the key groups by prefix, nested like Redis' (`user:*`, `user:42:*`). -->
+					<template v-if="tableWord === 'kvKeys' && connection.engine === 'memcached'">
 						<TreeRow
-							v-if="item.scheduler"
-							:label="item.label ?? item.name"
-							:detail="item.detail"
-							:icon="item.scheduler.cron ? Clock3 : Repeat"
+							:label="t('explorer.allKeys')"
+							:icon="Rows3"
+							inset
+							:count="schema.tables.find(x => x.name === KV_ALL)?.rowEstimate"
 							:muted="!live"
-							@select="openScheduler(id, schema.name, item.scheduler.table, item.scheduler.id)"
+							:selected="isSelectedTable(schema.name, KV_ALL)"
+							@select="openTable(schema.name, KV_ALL)"
+							@contextmenu="menus.table($event, schema.name, KV_ALL)"
 						/>
-						<!-- Firestore: documents and subcollections below each collection, read when opened. -->
-						<FirestoreTreeRows
-							v-else-if="item.table && firestore && folder.kind === 'table'"
-							:connection-id="id"
-							:schema="schema.name"
-							:path="item.name"
-							kind="collection"
-							:live="live"
-							@connect="connectIfNeeded"
-							@contextmenu="(event, table) => menus.table(event, schema.name, table)"
-						/>
-						<TreeRow
-							v-else-if="item.table"
-							:label="item.label ?? item.name"
-							:detail="item.detail"
-							:icon="itemIcon(folder.kind)"
+						<KeyGroupRows
+							:nodes="keyGroupTree(schema)"
 							:muted="!live"
-							:selected="isSelectedTable(schema.name, item.name)"
-							@select="openTable(schema.name, item.name)"
-							@contextmenu="menus.table($event, schema.name, item.name, folder.kind === 'view' ? 'view' : 'table')"
-						/>
-						<TreeRow
-							v-else
-							:label="item.name"
-							:detail="item.detail"
-							:icon="KIND_ICONS[folder.kind as keyof typeof KIND_ICONS]"
-							:muted="!live"
-							:selected="isSelectedObject(schema.name, folder.kind, item.name)"
-							@select="showDefinition(schema.name, folder.kind, item)"
-							@contextmenu="menus.object($event, item.name, definitionOf(schema.name, folder.kind, item))"
+							:is-selected="name => isSelectedTable(schema.name, name)"
+							:is-expanded="name => isExpanded(key.group(schema.name, name))"
+							@open="name => openTable(schema.name, name)"
+							@toggle="name => toggle(key.group(schema.name, name))"
+							@contextmenu="(event, name) => menus.table(event, schema.name, name)"
 						/>
 					</template>
-					<p v-if="!folder.items.length" class="px-2 py-1.5 text-xs text-zinc-400">{{ t('explorer.emptyFolder') }}</p>
-				</TreeRow>
-			</component>
+					<!-- etcd, Consul: all keys and the folders as a file tree right under the connection. -->
+					<template v-else-if="tableWord === 'kvKeys'">
+						<TreeRow
+							:label="t('explorer.allKeys')"
+							:icon="Rows3"
+							inset
+							:count="schema.tables.find(x => x.name === KV_ALL)?.rowEstimate"
+							:muted="!live"
+							:selected="isSelectedTable(schema.name, KV_ALL)"
+							@select="openTable(schema.name, KV_ALL)"
+							@contextmenu="menus.table($event, schema.name, KV_ALL)"
+						/>
+						<KeyGroupRows
+							:nodes="folderTree(schema)"
+							:icon="FolderOpen"
+							:muted="!live"
+							:is-selected="name => isSelectedTable(schema.name, name)"
+							:is-expanded="name => isExpanded(key.group(schema.name, name))"
+							@open="name => openTable(schema.name, name)"
+							@toggle="name => toggle(key.group(schema.name, name))"
+							@contextmenu="(event, name) => menus.table(event, schema.name, name)"
+						/>
+					</template>
+					<!-- Object storage: the buckets right under the connection, no folder around them. -->
+					<template v-if="tableWord === 'bucket'">
+						<TreeRow
+							v-for="bucket in schema.tables"
+							:key="bucket.name"
+							:label="bucket.name"
+							:icon="Archive"
+							:muted="!live"
+							:selected="isSelectedTable(schema.name, bucket.name)"
+							@select="openTable(schema.name, bucket.name)"
+							@contextmenu="menus.table($event, schema.name, bucket.name)"
+						/>
+						<p v-if="live && !schema.tables.length" class="px-2 py-1.5 text-xs text-zinc-400">{{ t('explorer.noBuckets') }}</p>
+					</template>
+					<TreeRow
+						v-for="folder in tableWord === 'bucket' ? [] : foldersOf(schema)"
+						:key="folder.kind"
+						:label="folderLabel(folder.kind)"
+						:icon="folderIcon(folder.kind)"
+						:count="folder.kind === 'table' && tableWord === 'keyGroup' ? keyGroupTree(schema).length : folder.items.length"
+						:muted="!live"
+						expandable
+						:expanded="isExpanded(key.folder(schema.name, folder.kind))"
+						@select="openBranch(key.folder(schema.name, folder.kind))"
+						@contextmenu="folder.kind === 'table' && (tableWord === 'table' || dialectOf(connection.engine) === 'mongodb') && menus.tablesFolder($event, schema.name)"
+					>
+						<KeyGroupRows
+							v-if="folder.kind === 'table' && tableWord === 'keyGroup'"
+							:nodes="keyGroupTree(schema)"
+							:muted="!live"
+							:is-selected="name => isSelectedTable(schema.name, name)"
+							:is-expanded="name => isExpanded(key.group(schema.name, name))"
+							@open="name => openTable(schema.name, name)"
+							@toggle="name => toggle(key.group(schema.name, name))"
+							@contextmenu="(event, name) => menus.table(event, schema.name, name)"
+						/>
+						<template v-for="item in folder.kind === 'table' && tableWord === 'keyGroup' ? [] : folder.items" :key="item.name + (item.detail ?? '')">
+							<TreeRow
+								v-if="item.scheduler"
+								:label="item.label ?? item.name"
+								:detail="item.detail"
+								:icon="item.scheduler.cron ? Clock3 : Repeat"
+								:muted="!live"
+								@select="openScheduler(id, schema.name, item.scheduler.table, item.scheduler.id)"
+							/>
+							<!-- Firestore: documents and subcollections below each collection, read when opened. -->
+							<FirestoreTreeRows
+								v-else-if="item.table && firestore && folder.kind === 'table'"
+								:connection-id="id"
+								:schema="schema.name"
+								:path="item.name"
+								kind="collection"
+								:live="live"
+								@connect="connectIfNeeded"
+								@contextmenu="(event, table) => menus.table(event, schema.name, table)"
+							/>
+							<TreeRow
+								v-else-if="item.table"
+								:label="item.label ?? item.name"
+								:detail="item.detail"
+								:icon="itemIcon(folder.kind)"
+								:muted="!live"
+								:selected="isSelectedTable(schema.name, item.name)"
+								@select="openTable(schema.name, item.name)"
+								@contextmenu="menus.table($event, schema.name, item.name, folder.kind === 'view' ? 'view' : 'table')"
+							/>
+							<TreeRow
+								v-else
+								:label="item.name"
+								:detail="item.detail"
+								:icon="KIND_ICONS[folder.kind as keyof typeof KIND_ICONS]"
+								:muted="!live"
+								:selected="isSelectedObject(schema.name, folder.kind, item.name)"
+								@select="showDefinition(schema.name, folder.kind, item)"
+								@contextmenu="menus.object($event, item.name, definitionOf(schema.name, folder.kind, item))"
+							/>
+						</template>
+						<p v-if="!folder.items.length" class="px-2 py-1.5 text-xs text-zinc-400">{{ t('explorer.emptyFolder') }}</p>
+					</TreeRow>
+				</component>
+			</KvScopeRows>
 
 			<!-- RabbitMQ: the server's users, beside the vhosts (a user belongs to none). -->
 			<TreeRow

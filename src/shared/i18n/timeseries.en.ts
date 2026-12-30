@@ -1,8 +1,8 @@
-/** InfluxDB and Prometheus: the console's time range bar and time-series widgets in Views. */
+/** InfluxDB, Prometheus and Loki: the console's time range bar and time-series widgets in Views. */
 const timeseriesEn = {
 	language: 'Language',
 	languageAuto: 'Language from the text',
-	languages: { flux: 'Flux', influxql: 'InfluxQL', sql: 'SQL', promql: 'PromQL', lineProtocol: 'Line protocol (write)' },
+	languages: { flux: 'Flux', influxql: 'InfluxQL', sql: 'SQL', promql: 'PromQL', logql: 'LogQL', lineProtocol: 'Line protocol (write)' },
 	database: 'Bucket or database',
 	databaseDefault: 'Connection default',
 	range: 'Time range',
@@ -22,6 +22,36 @@ const timeseriesEn = {
 	measurement: 'Measurement',
 	metric: 'Metric',
 	query: 'Query',
+	labelValue: 'Label value',
+	placeholderLogql: 'Type LogQL, e.g. {app="api"} |= "error" or sum by (level) (count_over_time({app="api"}[$__interval])). Queries are separated by a blank line. ⌘↩ runs the one at the cursor.',
+	lokiRangeHint: 'Log queries return the newest lines of the range (at most 5000). Metric queries give one value per step, or per series at the end of the range.',
+	logs: {
+		view: 'Log lines',
+		filter: 'Filter lines',
+		lines: '{n} line | {n} lines',
+		shown: '{shown} of {n} lines',
+		wrap: 'Wrap lines',
+		labels: 'Labels',
+		metadata: 'Structured metadata',
+		copy: 'Copy line',
+		none: 'No lines in this range',
+	},
+	loki: {
+		title: 'Loki',
+		version: 'Version',
+		ready: 'Readiness',
+		labels: 'Labels',
+		streams: 'Streams in the last hour',
+		entries: 'Lines in the last hour',
+		bytes: 'Volume in the last hour',
+		topStreams: 'Busiest streams in the last hour',
+		refresh: 'Refresh',
+		attention: {
+			notReady: 'Loki is not ready: {reason}',
+			noStreams: 'No logs arrived in the last hour',
+			failed: 'Could not read {part}: {detail}',
+		},
+	},
 };
 
 export default timeseriesEn;

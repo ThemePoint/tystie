@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Board, BoardInput } from '../../shared/boards';
 import type { Connection } from '../../shared/ipc';
 import { dialectOf, isSqlPlatform, isTimeSeries } from '../../shared/platforms';
-import { isTimeSeriesRead } from '../../shared/timeseries';
+import { isTimeSeriesRead, tsDialect } from '../../shared/timeseries';
 import { refuseQuery } from '../copilot/readOnly';
 import { getVaultData, updateVaultData } from '../storage/vaultStore';
 
@@ -21,7 +21,7 @@ export function boardProblem(board: BoardInput, connections: Connection[]): stri
 		if (widget.source.kind !== 'sql') continue;
 		for (const c of connectionsOf(board, widget, connections)) {
 			if (isTimeSeries(c.engine)) {
-				const dialect = dialectOf(c.engine) === 'prometheus' ? 'prometheus' : 'influxdb';
+				const dialect = tsDialect(dialectOf(c.engine));
 				if (widget.source.language === 'lineProtocol' || !isTimeSeriesRead(widget.source.sql ?? '', dialect)) return `${widget.title || 'Widget'}: Only queries that read are allowed.`;
 				continue;
 			}

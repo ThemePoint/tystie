@@ -75,6 +75,13 @@
 		}
 	}
 	const copy = (): Promise<boolean> => copyToClipboard(sql.value);
+	/** Vector databases: how many entries emptying or deleting a collection takes with it, counted first. */
+	const entries = ref<number | null>(null);
+	if (connection.value && dialectOf(connection.value.engine) === 'vector' && destructive.value)
+		window.api.connections
+			.tableCount(props.connectionId, props.action.schema, props.action.table)
+			.then(n => (entries.value = n))
+			.catch(() => (entries.value = null));
 </script>
 
 <template>
@@ -83,6 +90,7 @@
 			<p class="text-zinc-600">
 				{{ t(`ddl.explain.${action.action}`, { kind: kindLabel }) }}
 				<span class="font-mono text-zinc-900">{{ action.schema && (connection && dialectOf(connection.engine)) !== 'sqlite' ? `${action.schema}.` : '' }}{{ action.table }}</span>
+				<template v-if="entries !== null">{{ ' ' + t('vector.ddlCount', { n: entries.toLocaleString() }, entries) }}</template>
 			</p>
 			<label v-if="action.action === 'rename'" class="block">
 				<span class="field-label">{{ t('ddl.newName') }}</span>

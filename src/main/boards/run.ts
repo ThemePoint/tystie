@@ -4,7 +4,7 @@ import { dialectOf, getPlatform, isSqlPlatform, isTimeSeries, type PlatformId } 
 import { canBindParams, paramLabel, paramNames, pickParams, type QueryParams } from '../../shared/sqlParams';
 import { selectAll } from '../../shared/sqlNames';
 import { refuseQuery } from '../copilot/readOnly';
-import { isTimeSeriesRead, looksLikeFlux, type TimeSeriesRequest, type TimeSeriesResponse, type TsLanguage } from '../../shared/timeseries';
+import { isTimeSeriesRead, looksLikeFlux, tsDialect, type TimeSeriesRequest, type TimeSeriesResponse, type TsLanguage } from '../../shared/timeseries';
 
 /**
  * Runs a widget's source: the same read-only path as the copilot's run_read_query (one statement that
@@ -87,8 +87,9 @@ export function timeSeriesStatement(source: WidgetSource, connection: Connection
 	const problem = sourceProblem(source);
 	if (problem) throw new WidgetRunError(problem, 'source');
 	const prom = dialectOf(connection.engine) === 'prometheus';
+	const loki = dialectOf(connection.engine) === 'loki';
 	const database = source.schema?.trim() || undefined;
-	const pick = (text: string): TsLanguage => (prom ? 'promql' : source.language && source.language !== 'promql' ? source.language : looksLikeFlux(text) ? 'flux' : 'influxql');
+	const pick = (text: string): TsLanguage => (prom ? 'promql' : loki ? 'logql' : source.language && source.language !== 'promql' ? source.language : looksLikeFlux(text) ? 'flux' : 'influxql');
 	switch (source.kind) {
 		case 'sql':
 			return { text: source.sql!.trim(), language: pick(source.sql!), ...(database ? { database } : {}) };
@@ -100,6 +101,8 @@ export function timeSeriesStatement(source: WidgetSource, connection: Connection
 		case 'table': {
 			const table = source.table!;
 			if (prom) return { text: table, language: 'promql' };
+			// Loki: the table is a label value of the label `schema` names.
+			if (loki) return { text: `sum(count_over_time({${source.schema ?? ''}="${table.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"}[$__interval]))`, language: 'logql' };
 			const text = `SELECT * FROM "${table.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" WHERE $timeFilter`;
 			return { text, language: source.language === 'sql' ? 'sql' : 'influxql', ...(database ? { database } : {}) };
 		}
@@ -109,7 +112,7 @@ export function timeSeriesStatement(source: WidgetSource, connection: Connection
 /** InfluxDB and Prometheus: one query over the source's range, read-only. */
 async function runTimeSeries(host: WidgetRunHost, connection: Connection, views: VirtualView[], source: WidgetSource, options: { maxRows?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<QueryResult> {
 	const { text, language, database } = timeSeriesStatement(source, connection, views);
-	if (language === 'lineProtocol' || !isTimeSeriesRead(text, dialectOf(connection.engine) === 'prometheus' ? 'prometheus' : 'influxdb'))
+	if (language === 'lineProtocol' || !isTimeSeriesRead(text, tsDialect(dialectOf(connection.engine))))
 		throw new WidgetRunError('Only queries that read are allowed. Nothing that writes points or deletes data.', 'refused');
 	if (!host.timeseries) throw new WidgetRunError(`${getPlatform(connection.engine).label} is not supported here.`, 'platform');
 	if (!host.isConnected(connection.id)) throw new WidgetRunError(`"${connection.name}" is not connected.`, 'notConnected');

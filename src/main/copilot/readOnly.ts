@@ -32,6 +32,11 @@ export function refuseQuery(sql: string, engine: PlatformId): string | null {
 	// OpenSearch / Elasticsearch: besides SQL, a Dev Tools request that only reads (GET, POST to _search, _count, _sql, …).
 	if (dialectOf(engine) === 'opensearch' && parseSearchStatement(text).kind === 'rest')
 		return isReadStatement(text, engine) ? null : 'Only requests that read are allowed (GET, or POST to _search, _count, _msearch, _sql). Nothing that indexes, updates, deletes or changes settings.';
+	// Meilisearch, Typesense, Solr, CouchDB: reading requests, or the select of their small SQL.
+	if (dialectOf(engine) === 'rest') {
+		if (!isReadStatement(text, engine)) return 'Only requests that read are allowed (GET, searches, Mango _find, view queries) or SELECT. Nothing that writes, deletes or changes settings.';
+		return null;
+	}
 	const plain = code(text)
 		.trim()
 		.replace(/^\(+\s*/, '');

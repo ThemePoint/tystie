@@ -131,6 +131,9 @@ const backupEn = {
 		sqliteReplaces: 'The database file is replaced as a whole.',
 	},
 	install: 'Install it, for example with Homebrew, then try again',
+	installNotes: {
+		mongoRepo: 'The MongoDB database tools come from the MongoDB package repository. Add it first.',
+	},
 	installSettings: 'Or set its path in Settings → Tools.',
 	openSettings: 'Open settings',
 	settings: {

@@ -47,6 +47,8 @@ export const secretKeys = {
 	proxyPassword: (connectionId: string): string => `connection:${connectionId}:proxyPassword`,
 	/** Password of the SSL/TLS client key. */
 	tlsKeyPassword: (connectionId: string): string => `connection:${connectionId}:tlsKeyPassword`,
+	/** A secret extra field of the platform (Confluent's Schema Registry secret). */
+	paramSecret: (connectionId: string, param: string): string => `connection:${connectionId}:param:${param}`,
 	connectionPrefix: (connectionId: string): string => `connection:${connectionId}:`,
 };
 

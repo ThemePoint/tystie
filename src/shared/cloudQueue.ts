@@ -1,12 +1,13 @@
 /**
- * Cloud message queues (Amazon SQS, Google Cloud Pub/Sub, Azure Service Bus): what the queue
- * dashboard asks the main process for, and what comes back. The explorer lists one schema (the
- * region, project or namespace) whose tables are the queues (`q:<name>`), topics (`t:<name>`) and
- * subscriptions (`s:<topic>/<subscription>`), so they may share names.
+ * Cloud message queues (Amazon SQS, Google Cloud Pub/Sub, Azure Service Bus, Amazon Kinesis Data
+ * Streams): what the queue dashboard asks the main process for, and what comes back. The explorer
+ * lists one schema (the region, project or namespace) whose tables are the queues (`q:<name>`),
+ * topics (`t:<name>`), subscriptions (`s:<topic>/<subscription>`) and streams (`k:<name>`), so they
+ * may share names.
  */
 
-export type CloudQueueService = 'sqs' | 'pubsub' | 'servicebus';
-export type CqKind = 'queue' | 'topic' | 'subscription';
+export type CloudQueueService = 'sqs' | 'pubsub' | 'servicebus' | 'kinesis';
+export type CqKind = 'queue' | 'topic' | 'subscription' | 'stream';
 export interface CqNode {
 	kind: CqKind;
 	name: string;
@@ -17,11 +18,13 @@ export interface CqNode {
 export const CQ_QUEUE_PREFIX = 'q:';
 export const CQ_TOPIC_PREFIX = 't:';
 export const CQ_SUBSCRIPTION_PREFIX = 's:';
+export const CQ_STREAM_PREFIX = 'k:';
 
 /** What a table of a cloud queue connection stands for; null for anything else. */
 export function cqNode(table: string): CqNode | null {
 	if (table.startsWith(CQ_QUEUE_PREFIX)) return { kind: 'queue', name: table.slice(CQ_QUEUE_PREFIX.length) };
 	if (table.startsWith(CQ_TOPIC_PREFIX)) return { kind: 'topic', name: table.slice(CQ_TOPIC_PREFIX.length) };
+	if (table.startsWith(CQ_STREAM_PREFIX)) return { kind: 'stream', name: table.slice(CQ_STREAM_PREFIX.length) };
 	if (table.startsWith(CQ_SUBSCRIPTION_PREFIX)) {
 		// Subscription names never hold a slash (topic paths in Service Bus may), so the last one splits.
 		const rest = table.slice(CQ_SUBSCRIPTION_PREFIX.length);
@@ -33,11 +36,12 @@ export function cqNode(table: string): CqNode | null {
 export function cqTable(node: CqNode): string {
 	if (node.kind === 'queue') return CQ_QUEUE_PREFIX + node.name;
 	if (node.kind === 'topic') return CQ_TOPIC_PREFIX + node.name;
+	if (node.kind === 'stream') return CQ_STREAM_PREFIX + node.name;
 	return `${CQ_SUBSCRIPTION_PREFIX}${node.topic ?? ''}/${node.name}`;
 }
 
 /** Short marks beside a name (i18n: cloudQueue.flags.<flag>). */
-export type CqFlag = 'fifo' | 'dlq' | 'sessions' | 'push' | 'export' | 'ordering' | 'filter' | 'exactlyOnce' | 'disabled' | 'partitioned';
+export type CqFlag = 'fifo' | 'dlq' | 'sessions' | 'push' | 'export' | 'ordering' | 'filter' | 'exactlyOnce' | 'disabled' | 'partitioned' | 'onDemand' | 'encrypted' | 'notActive';
 
 /** One row of the dashboard. A count is null where the service does not say (Pub/Sub without Cloud Monitoring). */
 export interface CqEntityRow {
@@ -59,7 +63,27 @@ export interface CqEntityRow {
 	deadLetterSources: string[];
 	/** Topics: how many subscriptions they have. */
 	subscriptions: number | null;
+	/** Kinesis streams: open shards, enhanced fan-out consumers, retention in hours, status (ACTIVE, UPDATING, …). */
+	shards?: number | null;
+	consumers?: number | null;
+	retentionHours?: number | null;
+	status?: string;
 }
+
+/** A Kinesis shard: open (still written to) or closed by a split or merge. */
+export interface CqShard {
+	id: string;
+	open: boolean;
+	parent: string | null;
+	adjacentParent: string | null;
+	/** Hash key range as `start – end` (128-bit numbers, shortened). */
+	hashRange: string;
+	startSequence: string;
+}
+
+/** Where a Kinesis read starts: the oldest record kept, records written from now on, or a point in time. */
+export const CQ_POSITIONS = ['TRIM_HORIZON', 'LATEST', 'AT_TIMESTAMP'] as const;
+export type CqPosition = (typeof CQ_POSITIONS)[number];
 
 /** A setting in the panel: `key` is an i18n key under cloudQueue.facts, `value` as the service gives it. */
 export interface CqFact {
@@ -110,6 +134,9 @@ export interface CqEntityDetail extends CqEntityRow {
 	moveTasks: CqMoveTask[] | null;
 	/** Pub/Sub: acknowledged messages are kept, so seeking back brings them again. */
 	retainAcked: boolean;
+	/** Kinesis: the stream's shards (open ones first) and its enhanced fan-out consumers. */
+	shardList?: CqShard[];
+	consumerNames?: string[];
 }
 
 /** A message as peeked. `body` is the bytes as UTF-8 when they are text, else base64. */
@@ -135,7 +162,9 @@ export type CqPeekEffect =
 	/** Pub/Sub: pulled and released at once (deadline 0), so they are delivered again. */
 	| 'released'
 	/** Pub/Sub: pulled and acknowledged, so they are gone from the subscription. */
-	| 'acked';
+	| 'acked'
+	/** Kinesis: read with a shard iterator, nothing changes (records stay until retention ends). */
+	| 'read';
 
 export interface CqOutgoing {
 	body: string;
@@ -153,6 +182,9 @@ export interface CqOutgoing {
 	correlationId?: string;
 	sessionId?: string;
 	messageId?: string;
+	/** Kinesis: picks the shard (required), or an explicit hash key instead. */
+	partitionKey?: string;
+	explicitHashKey?: string;
 }
 
 export const CQ_PEEK_MAX = 100;
@@ -169,7 +201,17 @@ export type CloudQueueRequest =
 	 * Reads the next messages. SQS has no peek: it receives with visibility timeout 0. Pub/Sub pulls and
 	 * releases them again, or acknowledges them when `ack` (removes them; a write). Service Bus peeks.
 	 */
-	| { op: 'peek'; table: string; count: number; deadLetter: boolean; ack: boolean }
+	| {
+			op: 'peek';
+			table: string;
+			count: number;
+			deadLetter: boolean;
+			ack: boolean;
+			/** Kinesis: where to start (default TRIM_HORIZON), `at` (epoch ms) for AT_TIMESTAMP, one shard or all. */
+			position?: CqPosition;
+			at?: number;
+			shard?: string;
+	  }
 	| { op: 'send'; table: string; message: CqOutgoing }
 	/** Removes every message (Pub/Sub: seeks to now). `deadLetter`: the dead-letter sub-queue (Service Bus). */
 	| { op: 'purge'; table: string; deadLetter: boolean }

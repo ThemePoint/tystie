@@ -37,7 +37,7 @@ export const LINT_SCAN_MAX = 200_000;
 const ISSUES_MAX = 200;
 
 /** Whether the editor checks text of this platform. */
-export const lintable = (engine: PlatformId): boolean => isSqlPlatform(engine) && dialectOf(engine) !== 'opensearch';
+export const lintable = (engine: PlatformId): boolean => isSqlPlatform(engine) && dialectOf(engine) !== 'opensearch' && dialectOf(engine) !== 'rest';
 
 interface Token {
 	kind: 'word' | 'quoted' | 'string' | 'number' | 'op' | 'open' | 'close' | 'comma' | 'dot' | 'semi';

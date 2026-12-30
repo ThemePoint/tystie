@@ -37,6 +37,13 @@ const TLS: Partial<Record<PlatformId, TlsSupport>> = {
 	redshift: full('off', ALL),
 	timescaledb: full('off', ALL),
 	yugabytedb: full('off', ALL),
+	// On PostgreSQL's protocol: TLS as the server is set up (QuestDB's open source build has none).
+	questdb: full('off', ALL),
+	cratedb: full('off', ALL),
+	risingwave: full('off', ALL),
+	paradedb: full('off', ALL),
+	// Materialize Cloud only takes TLS, a self-hosted one usually none: TLS if the server offers it.
+	materialize: full('prefer', ALL),
 	// Hosted PostgreSQL: TLS unless switched off. AlloyDB's certificates come from the cluster's own CA.
 	alloydb: full('prefer', ALL),
 	neon: full('verify', ALL),
@@ -52,6 +59,10 @@ const TLS: Partial<Record<PlatformId, TlsSupport>> = {
 	// HTTPS to Turso; a local sqld speaks plain HTTP (switch TLS off).
 	libsql: { modes: ['disable', 'require', 'verify-ca', 'verify-full'], default: 'verify', ca: true, clientCert: true },
 	mysql: full('prefer', ALL),
+	// On MySQL's protocol, like MySQL: TLS if the server offers it.
+	starrocks: full('prefer', ALL),
+	doris: full('prefer', ALL),
+	vitess: full('prefer', ALL),
 	// tedious checks the host name whenever it checks the certificate, and SQL Server has no certificate logins.
 	sqlserver: { modes: NO_VERIFY_CA, default: 'verify', ca: true, clientCert: false, noClientCertWhy: 'sqlserver' },
 	mongodb: full('off'),
@@ -60,13 +71,39 @@ const TLS: Partial<Record<PlatformId, TlsSupport>> = {
 	bullmq: full('off'),
 	rabbitmq: full('auto'),
 	kafka: full('auto'),
+	// Redpanda Cloud (*.redpanda.com): TLS. Self-hosted: none unless set.
+	redpanda: full('auto'),
+	// Only TLS in the cloud (off: a local stand-in). Neither takes client certificates.
+	eventhubs: { modes: NO_PREFER, default: 'verify', ca: true, clientCert: false },
+	confluent: { modes: NO_PREFER, default: 'verify', ca: true, clientCert: false },
 	nats: full('auto'),
+	// Memcached: TLS from 1.5.13 on, when the server was built with it. etcd and Consul: HTTPS when the settings or port 443 say so.
+	memcached: full('off'),
+	etcd: full('auto'),
+	consul: full('auto'),
 	opensearch: full('auto'),
+	// Vector databases over HTTP(S): HTTPS for their clouds and port 443, else as set.
+	qdrant: full('auto'),
+	weaviate: full('auto'),
+	milvus: full('auto'),
+	chroma: full('auto'),
 	elasticsearch: full('auto'),
+	// HTTPS when the settings or port 443 say so (Typesense Cloud: *.typesense.net).
+	meilisearch: full('auto'),
+	typesense: full('auto'),
+	solr: full('auto'),
+	couchdb: full('auto'),
 	influxdb: full('auto'),
 	prometheus: full('auto'),
+	loki: full('auto'),
+	// HTTPS when the settings or port 443 say so (Starburst Galaxy: always).
+	trino: full('auto'),
+	presto: full('auto'),
 	clickhouse: full('off'),
 	cassandra: full('off'),
+	// Node TLS options (see drivers/tls): Hazelcast Enterprise and Ignite's client connector.
+	hazelcast: full('off'),
+	ignite: full('off'),
 	// The Couchbase SDK takes a trust store and a switch to skip the check, nothing finer.
 	couchbase: { modes: NO_VERIFY_CA, default: 'off', ca: true, clientCert: false, noClientCertWhy: 'couchbase' },
 	// Bolt: `+ssc` encrypts, `+s` checks the certificate (against the CA file when one is given).
@@ -90,9 +127,10 @@ export type SshUnsupported = 'httpsApi' | 'kafka' | 'couchbase';
 
 /** Why a platform can not be reached through an SSH tunnel; null: it can. */
 export function sshUnsupported(engine: PlatformId): SshUnsupported | null {
-	if (engine === 'kafka') return 'kafka';
+	// Kafka and the products on its protocol (Redpanda, Event Hubs, Confluent).
+	if (getPlatform(engine).dialect === 'kafka') return 'kafka';
 	if (engine === 'couchbase') return 'couchbase';
-	if (['snowflake', 'bigquery', 'databricks', 'dynamodb', 's3', 'minio', 'gcs', 'azureblob', 'sqs', 'pubsub', 'servicebus', 'cosmosdb', 'firestore'].includes(engine)) return 'httpsApi';
+	if (['motherduck', 'snowflake', 'bigquery', 'databricks', 'athena', 'dynamodb', 's3', 'minio', 'gcs', 'azureblob', 'sqs', 'kinesis', 'pubsub', 'servicebus', 'cosmosdb', 'firestore', 'bigtable', 'spanner'].includes(engine)) return 'httpsApi';
 	return null;
 }
 

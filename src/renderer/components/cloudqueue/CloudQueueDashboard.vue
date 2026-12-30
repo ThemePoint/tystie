@@ -88,7 +88,7 @@
 	}
 
 	// ---- the table ----
-	type Key = 'name' | 'topic' | 'active' | 'inFlight' | 'scheduled' | 'deadLetter' | 'deadLetterTarget' | 'subscriptions';
+	type Key = 'name' | 'topic' | 'active' | 'inFlight' | 'scheduled' | 'deadLetter' | 'deadLetterTarget' | 'subscriptions' | 'shards' | 'consumers' | 'retentionHours' | 'status';
 	type Column = { key: Key; label: string; numeric?: boolean; width?: string };
 	const columns = computed<Column[]>(() => {
 		const s = service.value;
@@ -109,6 +109,14 @@
 				{ key: 'inFlight', label: t('cloudQueue.columns.inFlight'), numeric: true, width: 'w-28' },
 				{ key: 'scheduled', label: t('cloudQueue.columns.scheduled.sqs'), numeric: true, width: 'w-22' },
 				{ key: 'deadLetterTarget', label: t('cloudQueue.columns.deadLetterTarget.sqs'), width: 'w-40' },
+			];
+		if (s === 'kinesis')
+			return [
+				name,
+				{ key: 'status', label: t('cloudQueue.columns.status'), width: 'w-28' },
+				{ key: 'shards', label: t('cloudQueue.columns.shards'), numeric: true, width: 'w-28' },
+				{ key: 'consumers', label: t('cloudQueue.columns.consumers'), numeric: true, width: 'w-24' },
+				{ key: 'retentionHours', label: t('cloudQueue.columns.retention'), numeric: true, width: 'w-28' },
 			];
 		if (s === 'pubsub') return [name, topic, active, { key: 'deadLetterTarget', label: t('cloudQueue.columns.deadLetterTarget.pubsub'), width: 'w-40' }];
 		return [name, ...(view.value === 'subscription' ? [topic] : []), active, deadLetter, { key: 'scheduled', label: t('cloudQueue.columns.scheduled.servicebus'), numeric: true, width: 'w-24' }];
@@ -134,6 +142,8 @@
 			});
 	});
 	const rowKey = (r: CqEntityRow): string => cqTable(r);
+	/** Kinesis retention: whole days as days, else hours. */
+	const retentionText = (h: number | null | undefined): string => (h === null || h === undefined ? '—' : h % 24 === 0 ? `${h / 24} d` : `${h} h`);
 	const isSelected = (r: CqEntityRow): boolean => !!selected.value && selected.value.kind === r.kind && selected.value.name === r.name && (r.kind !== 'subscription' || selected.value.topic === r.topic);
 	const countOf = (k: CqKind): number => entities.value.filter(e => e.kind === k).length;
 
@@ -153,6 +163,10 @@
 		return list.length ? list.reduce((a, b) => a + b, 0) : null;
 	};
 	const totals = computed(() => ({ active: sum('active'), inFlight: sum('inFlight'), deadLetter: sum('deadLetter') }));
+	const openShards = computed(() => {
+		const list = ofView.value.map(e => e.shards).filter((n): n is number => typeof n === 'number');
+		return list.length ? list.reduce((x, y) => x + y, 0) : null;
+	});
 
 	const listArea = ref<HTMLElement | null>(null);
 	const panelSize = useSidePanel('cloudQueueNode', listArea, 420);
@@ -222,6 +236,8 @@
 										</span>
 									</td>
 									<td v-else-if="c.key === 'topic' || c.key === 'deadLetterTarget'" class="truncate text-zinc-500" :title="r[c.key] ?? ''">{{ r[c.key] || '—' }}</td>
+									<td v-else-if="c.key === 'status'" class="truncate" :class="r.status && r.status !== 'ACTIVE' ? 'text-amber-700' : 'text-zinc-500'">{{ r.status || '—' }}</td>
+									<td v-else-if="c.key === 'retentionHours'" class="num">{{ retentionText(r.retentionHours) }}</td>
 									<td v-else class="num" :class="{ zero: !r[c.key], 'text-amber-700!': c.key === 'deadLetter' && !!r.deadLetter }">{{ countText(r[c.key] as number | null) }}</td>
 								</template>
 							</tr>
@@ -232,11 +248,12 @@
 					</table>
 				</div>
 				<div class="flex h-9 shrink-0 items-center gap-4 overflow-hidden border-t border-zinc-200 px-3 text-[11px] whitespace-nowrap text-zinc-500 tabular-nums">
-					<template v-if="view !== 'topic'">
+					<template v-if="view !== 'topic' && view !== 'stream'">
 						<span v-if="totals.active !== null">{{ t(`cloudQueue.counts.active.${service}`, { n: formatCount(totals.active) }) }}</span>
 						<span v-if="totals.inFlight !== null">{{ t('cloudQueue.counts.inFlight', { n: formatCount(totals.inFlight) }) }}</span>
 						<span v-if="totals.deadLetter !== null" :class="{ 'text-amber-700': totals.deadLetter }">{{ t('cloudQueue.counts.deadLetter', { n: formatCount(totals.deadLetter) }) }}</span>
 					</template>
+					<span v-if="view === 'stream' && openShards !== null">{{ t('cloudQueue.counts.shards', { n: formatCount(openShards) }, openShards) }}</span>
 					<span v-if="truncated" class="text-amber-700">{{ t('cloudQueue.truncated') }}</span>
 					<span class="ml-auto shrink-0 truncate" :title="t(`cloudQueue.scope.${service}`)">{{ t(`cloudQueue.scope.${service}`) }} {{ scope }}</span>
 				</div>

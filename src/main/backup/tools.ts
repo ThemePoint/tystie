@@ -36,7 +36,7 @@ async function searchDirs(): Promise<string[]> {
 	const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
 	if (!isWindows) {
 		// Linux: Linuxbrew first, it is what the user installed on purpose.
-		const prefixes = isLinux ? ['/home/linuxbrew/.linuxbrew', path.join(os.homedir(), '.linuxbrew'), '/opt/homebrew', '/usr/local'] : ['/opt/homebrew', '/usr/local'];
+		const prefixes = isLinux ? ['/home/linuxbrew/.linuxbrew', path.join(os.homedir(), '.linuxbrew'), '/usr/local'] : ['/opt/homebrew', '/usr/local'];
 		for (const prefix of prefixes) {
 			dirs.push(`${prefix}/bin`);
 			for (const name of (await listDir(`${prefix}/opt`)).filter(n => KEGS.test(n))) dirs.push(`${prefix}/opt/${name}/bin`);
@@ -52,8 +52,10 @@ async function searchDirs(): Promise<string[]> {
 		for (const v of await listDir(path.join(pf, 'PostgreSQL'))) dirs.push(path.join(pf, 'PostgreSQL', v, 'bin'));
 		for (const v of await listDir(path.join(pf, 'MySQL'))) dirs.push(path.join(pf, 'MySQL', v, 'bin'));
 		for (const v of await listDir(path.join(pf, 'MariaDB'))) dirs.push(path.join(pf, 'MariaDB', v, 'bin'));
+		// The MariaDB installer's own folder: `MariaDB 11.4\bin`.
+		for (const name of (await listDir(pf)).filter(n => /^MariaDB \d/i.test(n))) dirs.push(path.join(pf, name, 'bin'));
 		for (const v of await listDir(path.join(pf, 'MongoDB', 'Tools'))) dirs.push(path.join(pf, 'MongoDB', 'Tools', v, 'bin'));
-		// MySQL Shell's folder (`MySQL Shell 8.4`) has its own bin, already covered by MySQL\<v>\bin above.
+		// MySQL\<product> above covers `MySQL Server 8.4\bin` and `MySQL Shell 8.4\bin` alike.
 		const env = process.env;
 		if (env.LOCALAPPDATA) dirs.push(path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'));
 		if (env.USERPROFILE) dirs.push(path.join(env.USERPROFILE, 'scoop', 'shims'));

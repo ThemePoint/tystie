@@ -2,7 +2,8 @@ import { copyToClipboard } from '../../composables/useClipboard';
 import { useI18n } from 'vue-i18n';
 import { platformText } from '../../keys';
 import { ddlAvailable, type DdlAction } from '../../../shared/ddl';
-import { dialectOf, isBroker, isKafka, isNats, isObjectStorage, isSqlPlatform } from '../../../shared/platforms';
+import { dialectOf, isBroker, isKafka, isKvStore, isNats, isObjectStorage, isSqlPlatform } from '../../../shared/platforms';
+import { isVectorEngine, vectorBrowseRequest } from '../../../shared/vectorRequests';
 import { kafkaNode } from '../../../shared/kafka';
 import { natsNode } from '../../../shared/nats';
 import { isCloudQueue } from '../../../shared/platforms';
@@ -174,15 +175,17 @@ export function useTreeMenus(connection: () => Connection, connectIfNeeded: () =
 			// Neo4j: a label's nodes, or a relationship type's paths (listed as `[TYPE]`).
 			const cypher = dialectOf(c.engine) === 'cypher';
 			const query = (): string =>
-				sql
-					? selectAll(c.engine, schema, table)
-					: cypher
-						? cypherMatchAll(table)
-						: c.engine === 'bullmq'
-							? queueCommands(table, '')
-							: redis
-								? `SCAN 0 MATCH ${JSON.stringify(table)} COUNT 1000`
-								: `${mongoCollection(table, schema === c.database ? undefined : schema)}.find({})`;
+				isVectorEngine(c.engine)
+					? vectorBrowseRequest(c.engine, schema, table, {}, 100)
+					: sql
+						? selectAll(c.engine, schema, table)
+						: cypher
+							? cypherMatchAll(table)
+							: c.engine === 'bullmq'
+								? queueCommands(table, '')
+								: redis
+									? `SCAN 0 MATCH ${JSON.stringify(table)} COUNT 1000`
+									: `${mongoCollection(table, schema === c.database ? undefined : schema)}.find({})`;
 			// Kafka: a topic or consumer group opens in the dashboard; nothing to run.
 			// SQS, Pub/Sub, Service Bus: a queue, topic or subscription opens in the dashboard. Nothing to run.
 			if (isCloudQueue(c.engine)) {
@@ -213,6 +216,24 @@ export function useTreeMenus(connection: () => Connection, connectIfNeeded: () =
 					copyName: () => copy(node?.name ?? table),
 				});
 			}
+			// Bigtable: a table opens in the row browser; no console, no DDL.
+			if (c.engine === 'bigtable')
+				return run(event, [{ id: 'open', label: t('bigtable.openRows'), icon: Table2 }, { type: 'separator' }, { id: 'copyName', label: t('explorer.tree.copyName'), icon: Copy }], {
+					open: () => {
+						selectTable({ connectionId: c.id, schema, table });
+						connectIfNeeded();
+					},
+					copyName: () => copy(table),
+				});
+			// Memcached, etcd, Consul: all keys or a top-level folder opens in the key browser.
+			if (isKvStore(c.engine))
+				return run(event, [{ id: 'open', label: t('kvstore.openKeys'), icon: Table2 }, ...(table === '*' ? [] : [{ type: 'separator' as const }, { id: 'copyName', label: t('explorer.tree.copyName'), icon: Copy }])], {
+					open: () => {
+						selectTable({ connectionId: c.id, schema, table });
+						connectIfNeeded();
+					},
+					copyName: () => copy(table),
+				});
 			// NATS: a stream, bucket, object store or the server opens in the dashboard.
 			if (isNats(c.engine)) {
 				const node = natsNode(table);

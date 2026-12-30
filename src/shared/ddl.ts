@@ -2,6 +2,8 @@ import type { PlatformId } from './platforms';
 import { dialectOf, isSqlPlatform } from './platforms';
 import { mongoCollection } from './mongoNames';
 import { literal, qualifiedName, quoteIdent } from './sqlNames';
+import { HAZELCAST_KINDS, IGNITE_CACHES, gridCommand, isHazelcastSchema } from './gridCommands';
+import { isVectorEngine, vectorDdl } from './vectorRequests';
 
 /** A change to a table or view's existence or name, chosen in the explorer. */
 export interface DdlAction {
@@ -25,6 +27,13 @@ export function ddlAvailable(engine: PlatformId, kind: DdlAction['kind'], action
 	if (dialectOf(engine) === 'cypher') return false;
 	// OpenSearch indices can be emptied and deleted. Aliases and data streams, and renaming, are left to the console.
 	if (dialectOf(engine) === 'opensearch') return kind === 'table' && action !== 'rename';
+	// Vector collections (and Weaviate tenants) can be emptied and deleted, not renamed. Qdrant aliases are left to the console.
+	if (dialectOf(engine) === 'vector') return kind === 'table' && action !== 'rename';
+	// Meilisearch, Typesense, Solr, CouchDB: emptied and dropped through their small SQL. Typesense aliases can be removed.
+	if (dialectOf(engine) === 'rest') return (kind === 'table' && action !== 'rename') || (engine === 'typesense' && kind === 'view' && action === 'drop');
+	// Hazelcast structures and Ignite caches: emptied and destroyed through their API (see gridCommands), never renamed.
+	if (dialectOf(engine) === 'hazelcast') return action !== 'rename';
+	if (dialectOf(engine) === 'ignite') return action !== 'rename' && kind === 'table';
 	// Couchbase collections can be emptied and dropped, not renamed.
 	if (dialectOf(engine) === 'couchbase' && action === 'rename') return false;
 	// CQL can't rename tables.
@@ -37,6 +46,18 @@ export function ddlAvailable(engine: PlatformId, kind: DdlAction['kind'], action
 /** The statement tystie runs for an action; names are quoted, never pasted in raw. */
 export function ddlStatement(engine: PlatformId, a: DdlAction): string {
 	if (!ddlAvailable(engine, a.kind, a.action)) throw new Error('This action is not available for this object');
+	if (dialectOf(engine) === 'hazelcast') {
+		if (!isHazelcastSchema(a.schema)) throw new Error('This action is not available for this object');
+		return gridCommand(HAZELCAST_KINDS[a.schema], a.table, a.action === 'truncate' ? 'clear' : 'destroy');
+	}
+	// Ignite: caches without a table through the cache API, tables with SQL (Ignite 2 has no TRUNCATE).
+	if (dialectOf(engine) === 'ignite' && a.schema === IGNITE_CACHES) return gridCommand('cache', a.table, a.action === 'truncate' ? 'clear' : 'destroy');
+	if (dialectOf(engine) === 'ignite' && a.action === 'truncate') return `DELETE FROM ${qualifiedName(engine, a.schema, a.table)};`;
+	if (isVectorEngine(engine)) return vectorDdl(engine, a.schema, a.table, a.action === 'truncate' ? 'truncate' : 'drop');
+	if (dialectOf(engine) === 'rest') {
+		if (a.kind === 'view') return `DELETE aliases/${encodeURIComponent(a.table)}`;
+		return a.action === 'truncate' ? `delete from ${quoteIdent(engine, a.table)}` : `drop table ${quoteIdent(engine, a.table)}`;
+	}
 	if (dialectOf(engine) === 'opensearch') {
 		const index = encodeURIComponent(a.table);
 		return a.action === 'truncate' ? `POST ${index}/_delete_by_query?refresh=true\n{ "query": { "match_all": {} } }` : `DELETE ${index}`;

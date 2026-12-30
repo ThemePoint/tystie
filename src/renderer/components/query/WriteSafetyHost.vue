@@ -27,12 +27,28 @@
 		if (check.lang === 'mongo') return mongoLine(risk);
 		if (check.lang === 'cypher' && check.kind !== 'drop') return cypherLine(risk);
 		if (check.lang === 'redis') return redisLine(risk);
+		if (check.lang === 'kv') return kvLine(risk);
+		if (check.lang === 'vector') return vectorLine(risk);
+		if (check.lang === 'bigtable') return t(check.op === 'deleteAll' ? 'bigtable.safety.deleteAll' : 'bigtable.safety.deletePrefix', { target: check.target ?? '', n: num(risk.rows ?? 0) }, risk.rows ?? 0);
 		const table = check.target ?? '';
 		if (check.kind === 'truncate') return t('writeSafety.dialog.truncate', { table });
 		if (check.kind === 'drop') return t('writeSafety.dialog.drop', { target: table });
 		const kind = check.kind === 'delete' ? 'Delete' : 'Update';
 		if (check.unfiltered) return rows !== undefined && check.limit === undefined ? t(`writeSafety.dialog.unfiltered${kind}Count`, { table, n: num(rows) }, rows) : t(`writeSafety.dialog.unfiltered${kind}`, { table });
 		return t(`writeSafety.dialog.estimate${kind}`, { table, n: num(rows ?? 0) }, rows ?? 0);
+	}
+	/** Qdrant, Weaviate, Milvus, Chroma: a collection dropped, its entries deleted or changed (counted first). */
+	function vectorLine({ check, rows }: WriteRisk): string {
+		const target = check.target ?? '';
+		const n = rows ?? 0;
+		if (check.kind === 'drop') return check.op !== 'drop' ? t('vector.safety.dropOther', { target }) : rows !== undefined ? t('vector.safety.dropCount', { target, n: num(n) }, n) : t('vector.safety.drop', { target });
+		if (check.kind === 'delete' || check.kind === 'truncate') {
+			if (check.unfiltered || check.kind === 'truncate') return rows !== undefined ? t('vector.safety.deleteAllCount', { target, n: num(n) }, n) : t('vector.safety.deleteAll', { target });
+			return t('vector.safety.deleteCount', { target, n: num(n) }, n);
+		}
+		const op = check.op ?? '';
+		if (check.unfiltered && rows === undefined) return t('vector.safety.updateAll', { op, target });
+		return t('vector.safety.updateCount', { op, target, n: num(n) }, n);
 	}
 	/** deleteMany / updateMany / remove without a filter, counts with one, drop() and dropDatabase(). */
 	function mongoLine({ check, rows }: WriteRisk): string {
@@ -70,6 +86,11 @@
 		if (check.op === 'SCRIPT FLUSH') return t('writeSafety.dialog.redis.scriptFlush');
 		if (check.op === 'FUNCTION FLUSH') return t('writeSafety.dialog.redis.functionFlush');
 		return t('writeSafety.dialog.redis.shutdown');
+	}
+	/** Memcached flush_all with the items counted, deleting a key/value folder with its keys counted. */
+	function kvLine({ check, rows }: WriteRisk): string {
+		if (check.op === 'deletePrefix') return t('kvstore.safety.deletePrefix', { prefix: check.target ?? '', n: num(rows ?? 0) }, rows ?? 0);
+		return rows !== undefined ? t('kvstore.safety.flushAllCount', { n: num(rows) }, rows) : t('kvstore.safety.flushAll');
 	}
 	const preview = (sql: string): string => (sql.length > 160 ? `${sql.slice(0, 160)} …` : sql);
 	const title = computed(() => (writePrompt.value?.protectedEnv || writePrompt.value?.typeName ? t('production.confirm.title', { name: writePrompt.value.connection.name }) : t('writeSafety.dialog.title')));

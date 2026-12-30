@@ -4,7 +4,7 @@
  * main/drivers/redis), text cells as their UTF-8 bytes.
  */
 
-export const VALUE_FORMATS = ['auto', 'text', 'hex', 'json', 'binary', 'msgpack', 'php', 'java', 'pickle', 'brotli', 'gzip', 'deflate', 'deflateRaw', 'protobuf'] as const;
+export const VALUE_FORMATS = ['auto', 'text', 'hex', 'json', 'binary', 'msgpack', 'php', 'java', 'pickle', 'brotli', 'gzip', 'deflate', 'deflateRaw', 'protobuf', 'int64', 'float64'] as const;
 /** Compressions: what they hold is read on as its own format. */
 export const COMPRESSIONS = ['gzip', 'deflate', 'deflateRaw', 'brotli'] as const;
 type Compression = (typeof COMPRESSIONS)[number];
@@ -62,9 +62,25 @@ export function detect(bytes: Uint8Array): ConcreteFormat {
 		if (/^[[{]/.test(t) && attempt(() => JSON.parse(t))) return 'json';
 		if (/^(?:[aO]:\d+:|s:\d+:"|i:-?\d+;$|d:-?[\d.eE+-]+;$|b:[01];$|N;$)/.test(t) && attempt(() => parsePhp(t))) return 'php';
 	}
+	// Eight bytes that are not text: a big-endian number (HBase and Bigtable counters, Java's writeLong / writeDouble).
+	if (bytes.length === 8 && (text === undefined || hasControlChars(text))) {
+		const number = eightBytes(bytes);
+		if (number) return number;
+	}
 	// MessagePack only as a container that reads to the last byte (text would match too often otherwise).
 	if (bytes.length > 0 && ((bytes[0] >= 0x80 && bytes[0] <= 0x9f) || (bytes[0] >= 0xdc && bytes[0] <= 0xdf)) && attempt(() => readMsgpack(bytes))) return 'msgpack';
 	return text === undefined || hasControlChars(text) ? 'hex' : 'text';
+}
+
+/**
+ * Which number eight bytes most likely are: int64 when the value is small (its top two bytes all 0
+ * or all 1, as counters are), float64 when it reads as an ordinary double, null when neither looks sane.
+ */
+export function eightBytes(bytes: Uint8Array): 'int64' | 'float64' | null {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, 8);
+	if ((bytes[0] === 0 && bytes[1] === 0) || (bytes[0] === 0xff && bytes[1] === 0xff)) return 'int64';
+	const f = view.getFloat64(0);
+	return Number.isFinite(f) && (f === 0 || (Math.abs(f) >= 1e-9 && Math.abs(f) < 1e18)) ? 'float64' : null;
 }
 
 function attempt(work: () => unknown): boolean {
@@ -114,6 +130,12 @@ async function decodeBytes(bytes: Uint8Array, format: ValueFormat, depth: number
 			return json(readJava(bytes));
 		case 'pickle':
 			return json(readPickle(bytes));
+		case 'int64':
+		case 'float64': {
+			if (bytes.length !== 8) throw new Error(`${bytes.length} bytes, a 64-bit number has 8`);
+			const view = new DataView(bytes.buffer, bytes.byteOffset, 8);
+			return { formats: [chosen], text: chosen === 'int64' ? view.getBigInt64(0).toString() : String(view.getFloat64(0)), language: 'text' };
+		}
 		default: {
 			const inner = await inflate(bytes, chosen);
 			// What was compressed, read as whatever it is (once: no zip bombs within zip bombs).

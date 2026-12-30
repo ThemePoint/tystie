@@ -1,8 +1,8 @@
-/** InfluxDB und Prometheus: Zeitraum-Leiste der Konsole und Zeitreihen-Widgets in Ansichten. */
+/** InfluxDB, Prometheus und Loki: Zeitraum-Leiste der Konsole und Zeitreihen-Widgets in Ansichten. */
 const timeseriesDe = {
 	language: 'Sprache',
 	languageAuto: 'Sprache aus dem Text',
-	languages: { flux: 'Flux', influxql: 'InfluxQL', sql: 'SQL', promql: 'PromQL', lineProtocol: 'Line Protocol (schreiben)' },
+	languages: { flux: 'Flux', influxql: 'InfluxQL', sql: 'SQL', promql: 'PromQL', logql: 'LogQL', lineProtocol: 'Line Protocol (schreiben)' },
 	database: 'Bucket oder Datenbank',
 	databaseDefault: 'Standard der Verbindung',
 	range: 'Zeitraum',
@@ -22,6 +22,36 @@ const timeseriesDe = {
 	measurement: 'Measurement',
 	metric: 'Metrik',
 	query: 'Abfrage',
+	labelValue: 'Label-Wert',
+	placeholderLogql: 'LogQL eingeben, z. B. {app="api"} |= "error" oder sum by (level) (count_over_time({app="api"}[$__interval])). Abfragen werden durch eine Leerzeile getrennt. ⌘↩ führt die am Cursor aus.',
+	lokiRangeHint: 'Log-Abfragen liefern die neuesten Zeilen des Zeitraums (höchstens 5000). Metrik-Abfragen liefern einen Wert pro Schritt oder pro Serie am Ende des Zeitraums.',
+	logs: {
+		view: 'Log-Zeilen',
+		filter: 'Zeilen filtern',
+		lines: '{n} Zeile | {n} Zeilen',
+		shown: '{shown} von {n} Zeilen',
+		wrap: 'Zeilen umbrechen',
+		labels: 'Labels',
+		metadata: 'Strukturierte Metadaten',
+		copy: 'Zeile kopieren',
+		none: 'Keine Zeilen in diesem Zeitraum',
+	},
+	loki: {
+		title: 'Loki',
+		version: 'Version',
+		ready: 'Bereitschaft',
+		labels: 'Labels',
+		streams: 'Streams der letzten Stunde',
+		entries: 'Zeilen der letzten Stunde',
+		bytes: 'Volumen der letzten Stunde',
+		topStreams: 'Aktivste Streams der letzten Stunde',
+		refresh: 'Aktualisieren',
+		attention: {
+			notReady: 'Loki ist nicht bereit: {reason}',
+			noStreams: 'In der letzten Stunde sind keine Logs angekommen',
+			failed: '{part} ließ sich nicht lesen: {detail}',
+		},
+	},
 };
 
 export default timeseriesDe;

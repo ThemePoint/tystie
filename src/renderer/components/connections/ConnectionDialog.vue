@@ -51,10 +51,33 @@
 	const busy = ref<boolean>(false);
 	const error = ref<string | null>(null);
 
-	// Grouped by kind (relational, analytics, document, key-value), in PLATFORM_GROUPS order.
-	const platformOptions = computed(() =>
-		(Object.entries(PLATFORM_GROUPS) as [PlatformGroup, readonly PlatformId[]][]).flatMap(([group, ids]) => ids.map(id => ({ value: id, label: getPlatform(id).label, group: t(`connectionDialog.platformGroups.${group}`) }))),
-	);
+	// ---- recently used platforms: the ones last picked for a new connection, then the most common ones ----
+	const RECENT_KEY = 'tystie.recentPlatforms';
+	const RECENT_MAX = 4;
+	const knownPlatform = (id: unknown): id is PlatformId => typeof id === 'string' && Object.values(PLATFORM_GROUPS).some(ids => (ids as readonly string[]).includes(id));
+	function readRecent(): PlatformId[] {
+		try {
+			const list: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+			return Array.isArray(list) ? list.filter(knownPlatform) : [];
+		} catch {
+			return [];
+		}
+	}
+	function rememberPlatform(id: PlatformId): void {
+		localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readRecent().filter(x => x !== id)].slice(0, RECENT_MAX)));
+	}
+	const recentPlatforms = computed((): PlatformId[] => {
+		const counts = new Map<PlatformId, number>();
+		for (const c of connections.value) counts.set(c.engine, (counts.get(c.engine) ?? 0) + 1);
+		const common = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+		return [...new Set([...readRecent(), ...common])].filter(knownPlatform).slice(0, RECENT_MAX);
+	});
+
+	// Recently used on top, then grouped by kind (relational, analytics, document, key-value), in PLATFORM_GROUPS order.
+	const platformOptions = computed(() => [
+		...recentPlatforms.value.map(id => ({ value: id, label: getPlatform(id).label, group: t('connectionDialog.platformGroups.recent') })),
+		...(Object.entries(PLATFORM_GROUPS) as [PlatformGroup, readonly PlatformId[]][]).flatMap(([group, ids]) => ids.map(id => ({ value: id, label: getPlatform(id).label, group: t(`connectionDialog.platformGroups.${group}`) }))),
+	]);
 	const categoryOptions = computed(() => [...categories.value.map(c => ({ value: c.id, label: c.name })), { value: NO_CATEGORY, label: t('connectionDialog.noCategory') }]);
 	const colorOf = (id: string): CategoryColor | undefined => categories.value.find(c => c.id === id)?.color;
 	const environmentOptions = computed(() => [{ value: '', label: t('environment.none') }, ...environments.value.map(e => ({ value: e.id, label: environmentName(e) }))]);
@@ -118,7 +141,10 @@
 		try {
 			const input = toInput();
 			if (editing) await updateConnection(editing.id, { ...input, favorite: editing.favorite }, passwordFor(input), secretsFor(input));
-			else await createConnection(input, passwordFor(input), secretsFor(input));
+			else {
+				await createConnection(input, passwordFor(input), secretsFor(input));
+				rememberPlatform(input.engine);
+			}
 			close();
 		} catch (err) {
 			error.value = t('connectionDialog.failed', { message: (err as Error).message.replace(/^Error invoking remote method '[^']+': /, '') });

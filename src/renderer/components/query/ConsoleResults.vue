@@ -23,8 +23,9 @@
 	import { tableDetailsCached, tableShapeCached, traceSource, type TracedSource } from '../data/rowLinks';
 	import QuickChart from './QuickChart.vue';
 	import GraphView from './GraphView.vue';
+	import LogLinesView from './LogLinesView.vue';
 	import UiCodeView from '../ui/UiCodeView.vue';
-	import { chartView } from './quickChart';
+	import { chartView, viewOf } from './quickChart';
 	import { graphJson } from '../../../shared/graph';
 	import { cascadeMenu, type CascadeTarget } from '../../composables/useRowCascade';
 	import type { RowKey } from '../../../shared/rowCascade';
@@ -60,11 +61,13 @@
 
 	const grid = ref<InstanceType<typeof ResultGrid> | null>(null);
 	/** The result drawn as a chart ("Table | Chart" in the footer, per console). */
-	const showChart = computed(() => chartView(props.docId) === 'chart' && props.result.columns.length > 0);
+	const showChart = computed(() => viewOf(props.docId, props.result) === 'chart' && props.result.columns.length > 0);
+	/** Loki: log lines with their labels, the default view of a log query's result. */
+	const showLogs = computed(() => viewOf(props.docId, props.result) === 'logs');
 	/** Cypher results (Neo4j, Memgraph): the graph and the rows as JSON instead of the grid. */
 	const showGraph = computed(() => chartView(props.docId) === 'graph' && !!props.result.graph);
 	const showJson = computed(() => chartView(props.docId) === 'json' && !!props.result.graph);
-	const gridHidden = computed(() => showChart.value || showGraph.value || showJson.value);
+	const gridHidden = computed(() => showChart.value || showGraph.value || showJson.value || showLogs.value);
 	const resultJson = computed(() => (showJson.value && props.result.graph ? graphJson(props.result.graph.records) : ''));
 	// For copying and exporting (useGridActions): the grid's selection, none while the chart is shown.
 	defineExpose({
@@ -282,6 +285,7 @@
 			...(cascade.remove ? [cascade.remove] : []),
 			{ type: 'separator' },
 			{ id: 'copy', label: t('data.edit.copy'), icon: ClipboardCopy },
+			...(many ? [] : exporter.vectorCopyItems(current?.cells[col])),
 			...exporter.copyItems(),
 		];
 		const actions: Record<string, () => void> = {
@@ -299,7 +303,7 @@
 		if (!choice) return;
 		const cells = edits.rows.value.map(r => r.cells);
 		const target = editSource.value;
-		if (exporter.copyChoice(choice, props.connection, pick(shown.value, cells, grid.value?.selection() ?? null), target ? { schema: target.schema, name: target.table } : undefined)) return;
+		if (exporter.copyChoice(choice, props.connection, pick(shown.value, cells, grid.value?.selection() ?? null), target ? { schema: target.schema, name: target.table } : undefined, current?.cells[col])) return;
 		actions[choice]?.();
 	}
 
@@ -375,6 +379,7 @@
 		<div class="flex min-h-0 flex-1">
 			<div class="min-w-0 flex-1">
 				<QuickChart v-if="showChart" :connection="connection" :result="result" :doc-id="docId" :sql="sql" :params="params" :schema="schema" :name="name ?? ''" />
+				<LogLinesView v-else-if="showLogs" :result="result" />
 				<GraphView v-else-if="showGraph && result.graph" :connection="connection" :graph="result.graph" :schema="schema" :connected="connected" />
 				<div v-else-if="showJson" class="h-full bg-white" role="region" data-testid="result-json" :aria-label="t('graph.json.label')"><UiCodeView :text="resultJson" language="json" /></div>
 				<ResultGrid

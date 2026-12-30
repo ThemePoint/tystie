@@ -1,3 +1,4 @@
+import { PLATFORM_INFO_IPC, type PlatformInfo } from '../../shared/platformInfo';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
@@ -33,7 +34,7 @@ import {
 	type ArrangeRequest,
 	type ConnectionSecrets,
 } from '../../shared/ipc';
-import { GCP_INSTANCE_PATTERN, PLATFORMS } from '../../shared/platforms';
+import { GCP_INSTANCE_PATTERN, PLATFORMS, secretFieldsOf } from '../../shared/platforms';
 import { findProxies, listContexts, listNamespaces, listSecrets, listTargets, selectPods } from '../cloud/kube';
 import { KUBE_SELECTOR_PATTERN } from '../../shared/proxies';
 import { trustedHostKey } from '../cloud/proxy';
@@ -71,6 +72,12 @@ import { checkKafkaRequest } from './kafkaRequest';
 import { checkCloudQueueRequest } from './cloudQueueRequest';
 import type { CloudQueueResponse } from '../../shared/cloudQueue';
 import { checkNatsRequest } from './natsRequest';
+import { checkKvRequest } from './kvRequest';
+import { checkSearchAdminRequest } from './searchAdminRequest';
+import type { SearchAdminResponse } from '../../shared/searchAdmin';
+import { checkBigtableRequest } from './bigtableRequest';
+import type { BigtableResponse } from '../../shared/bigtable';
+import type { KvResponse } from '../../shared/kvStore';
 import { expandHome } from '../platform';
 import type { NatsResponse } from '../../shared/nats';
 import type { KafkaResponse } from '../../shared/kafka';
@@ -122,6 +129,15 @@ function storeTunnelSecrets(secrets: Record<string, string>, id: string, input: 
 		const value = given[name];
 		if (!used) delete secrets[key];
 		else if (typeof value === 'string' && value.length > 0) secrets[key] = value;
+	}
+	// Secret extra fields: only those the platform has and the chosen login shows are kept.
+	const fields = input?.engine ? secretFieldsOf(input) : [];
+	const typed = given.paramSecrets && typeof given.paramSecrets === 'object' ? (given.paramSecrets as Record<string, unknown>) : {};
+	const prefix = secretKeys.paramSecret(id, '');
+	for (const key of Object.keys(secrets)) if (key.startsWith(prefix) && !fields.includes(key.slice(prefix.length))) delete secrets[key];
+	for (const param of fields) {
+		const value = typed[param];
+		if (typeof value === 'string' && value.length > 0) secrets[secretKeys.paramSecret(id, param)] = value;
 	}
 	// A trusted host key belongs to the jump host it was shown by.
 	const trusted = trustedHostKey(id);
@@ -328,6 +344,7 @@ export function registerConnectionsIpc(): void {
 	ipcMain.handle(IPC.CONNECTION_MONGO_ADMIN, (_e, id: string, request: unknown): Promise<MongoAdminResponse> => sessions.mongoAdmin(String(id), request));
 	ipcMain.handle(IPC.CONNECTION_ACTIVE, (): Record<string, ConnectResult> => sessions.active());
 	ipcMain.handle(IPC.CONNECTION_ACTIVITY, (_e, id: string): Promise<ActivitySession[]> => sessions.activity(id));
+	ipcMain.handle(PLATFORM_INFO_IPC, (_e, id: string): Promise<PlatformInfo> => sessions.platformInfo(String(id)));
 	ipcMain.handle(IPC.CONNECTION_PERFORMANCE, (_e, id: string, request: unknown): Promise<PerformanceReport> => sessions.performance(String(id), parsePerformanceRequest(request)));
 	ipcMain.handle(IPC.CONNECTION_TERMINATE, (_e, id: string, sessionId: unknown, cancel: unknown): Promise<void> => sessions.stopSession(id, String(sessionId), cancel === true));
 
@@ -442,6 +459,9 @@ export function registerConnectionsIpc(): void {
 			},
 		});
 	});
+	ipcMain.handle(IPC.CONNECTION_KV, (_e, id: string, request: unknown): Promise<KvResponse> => sessions.kvRequest(id, checkKvRequest(request)));
+	ipcMain.handle(IPC.CONNECTION_SEARCH_ADMIN, (_e, id: string, request: unknown): Promise<SearchAdminResponse> => sessions.searchAdminRequest(id, checkSearchAdminRequest(request)));
+	ipcMain.handle(IPC.CONNECTION_BIGTABLE, (_e, id: string, request: unknown): Promise<BigtableResponse> => sessions.bigtableRequest(id, checkBigtableRequest(request)));
 	ipcMain.handle(IPC.CONNECTION_REDIS, (_e, id: string, request: unknown): Promise<RedisResponse> => {
 		const r = request as RedisRequest | null;
 		if (!r || typeof r !== 'object' || !['keys', 'read', 'edit'].includes(r.op) || !Number.isInteger(r.db) || r.db < 0) throw new Error('Unknown request');

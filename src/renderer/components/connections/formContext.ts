@@ -19,6 +19,8 @@ export interface ConnectionFormState {
 	password: string;
 	/** Extra driver options taken over from a pasted URL. */
 	params: Record<string, string>;
+	/** Secret extra fields typed in (Confluent's Schema Registry secret): kept in the vault, never in params. */
+	paramSecrets: Record<string, string>;
 	// file
 	filePath: string;
 	// safety

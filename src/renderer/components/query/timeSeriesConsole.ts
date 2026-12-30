@@ -53,6 +53,7 @@ export function saveTsSettings(id: string, next: TsSettings): void {
 /** The language a statement runs in: the picked one, else what it reads like, else the server's first. */
 export function guessLanguage(engine: PlatformId, text: string, picked: TsLanguage | undefined, info: TimeSeriesInfo | null): TsLanguage {
 	if (dialectOf(engine) === 'prometheus') return 'promql';
+	if (dialectOf(engine) === 'loki') return 'logql';
 	const offered = info?.languages ?? ['influxql'];
 	if (picked && offered.includes(picked)) return picked;
 	if (looksLikeFlux(text) && offered.includes('flux')) return 'flux';

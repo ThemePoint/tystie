@@ -2,6 +2,8 @@
 	import { shortcut } from '../../keys';
 	import { copyToClipboard } from '../../composables/useClipboard';
 	import { dialectOf, isSqlPlatform, hasQueries } from '../../../shared/platforms';
+	import { parseCouchView } from '../../../shared/restRequests';
+	import { isVectorEngine, vectorBrowseRequest } from '../../../shared/vectorRequests';
 	import { JOB_STATES, queueCommands, type QueueStatus } from '../../../shared/bullmq';
 	import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
@@ -62,6 +64,7 @@
 	import QueueDashboard from './QueueDashboard.vue';
 	import RedisBrowser from './RedisBrowser.vue';
 	import DocumentView from './DocumentView.vue';
+	import SearchSettingsView from '../search/SearchSettingsView.vue';
 	import type { ColumnMeta } from './cellKinds';
 	import { useExplorer } from '../../composables/useExplorer';
 	import { useView } from '../../composables/useView';
@@ -96,13 +99,18 @@
 	// BullMQ queues open on their dashboard (see QueueDashboard).
 	// BullMQ queues open on their dashboard (see QueueDashboard), Redis keys in the key browser (RedisBrowser).
 	// MongoDB collections as documents (DocumentView). The table itself is then "Raw".
-	const view = ref<'dashboard' | 'keys' | 'documents' | 'data' | 'text' | 'structure'>(
+	const view = ref<'dashboard' | 'keys' | 'documents' | 'data' | 'text' | 'structure' | 'settings'>(
 		props.connection.engine === 'bullmq' ? 'dashboard' : dialectOf(props.connection.engine) === 'redis' ? 'keys' : ['mongodb', 'cosmos', 'firestore'].includes(dialectOf(props.connection.engine)) ? 'documents' : 'data',
 	);
 	const documentTable = computed(() => ['mongodb', 'cosmos', 'firestore'].includes(dialectOf(engine.value)));
+	/** Meilisearch, Typesense, Solr, CouchDB: index settings, schema, synonyms, design documents (see shared/searchAdmin). */
+	const settingsTable = computed(() => dialectOf(engine.value) === 'rest');
+	const settingsView = ref<InstanceType<typeof SearchSettingsView> | null>(null);
 	/** Firestore filters with conditions like SQL's (`total > 100 and paid = true`), see main/drivers/firestoreShell. */
 	const firestoreTable = computed(() => dialectOf(engine.value) === 'firestore');
-	const sqlFilter = computed(() => sqlTable.value || firestoreTable.value);
+	/** Qdrant, Weaviate, Milvus, Chroma: the same conditions, translated per platform (see shared/vectorFilter). */
+	const vectorTable = computed(() => isVectorEngine(engine.value));
+	const sqlFilter = computed(() => sqlTable.value || firestoreTable.value || vectorTable.value);
 	/** A view of its own in front of the table: the table is labelled "Raw" then. */
 	const ownView = computed(() => queueTable.value || redisTable.value || documentTable.value);
 	const TEXT_FORMAT_KEY = 'querynook.textViewFormat';
@@ -308,14 +316,53 @@
 	/** Adds a condition to what is already filtered. */
 	// Redis filters are a single key pattern: a new condition replaces it.
 	const andWhere = (condition: string): void =>
-		setFilter(redisTable.value || queueTable.value ? condition : cypherTable.value ? (applied.value.where.trim() ? `(${applied.value.where.trim()}) AND ${condition}` : condition) : !sqlFilter.value ? mongoAnd(applied.value.where, condition) : applied.value.where.trim() ? `(${applied.value.where.trim()}) and ${condition}` : condition);
+		setFilter(
+			redisTable.value || queueTable.value
+				? condition
+				: cypherTable.value
+					? applied.value.where.trim()
+						? `(${applied.value.where.trim()}) AND ${condition}`
+						: condition
+					: !sqlFilter.value
+						? mongoAnd(applied.value.where, condition)
+						: applied.value.where.trim()
+							? `(${applied.value.where.trim()}) and ${condition}`
+							: condition,
+		);
 	// Redis, Valkey, Dragonfly (BullMQ shares the dialect, its tables are queues).
 	const redisTable = computed(() => dialectOf(engine.value) === 'redis' && engine.value !== 'bullmq');
 	/** Labels of the filter bar: SQL clauses, MongoDB documents or a Redis key pattern. */
-	const filterLabels = computed(() => (sqlFilter.value || cypherTable.value ? { where: 'WHERE', order: 'ORDER BY' } : redisTable.value ? { where: 'MATCH', order: '' } : queueTable.value ? { where: 'STATE', order: '' } : { where: 'FILTER', order: 'SORT' }));
+	const filterLabels = computed(() =>
+		sqlFilter.value || cypherTable.value ? { where: 'WHERE', order: 'ORDER BY' } : redisTable.value ? { where: 'MATCH', order: '' } : queueTable.value ? { where: 'STATE', order: '' } : { where: 'FILTER', order: 'SORT' },
+	);
 	/** OpenSearch takes SQL conditions and Lucene queries. */
-	const sqlWhere = (): string => (dialectOf(engine.value) === 'opensearch' ? 'data.searchWherePlaceholder' : dialectOf(engine.value) === 'cosmos' ? 'docStores.cosmosWherePlaceholder' : 'data.wherePlaceholder');
-	const wherePlaceholder = computed(() => t(sqlTable.value ? sqlWhere() : firestoreTable.value ? 'docStores.firestoreWherePlaceholder' : cypherTable.value ? (relationshipTable.value ? 'graph.whereRelationshipPlaceholder' : 'graph.wherePlaceholder') : redisTable.value ? 'data.redisMatchPlaceholder' : queueTable.value ? 'data.queueStatePlaceholder' : 'data.mongoFilterPlaceholder'));
+	const sqlWhere = (): string =>
+		dialectOf(engine.value) === 'rest'
+			? `searchPlatforms.where.${parseCouchView(props.table) ? 'couchdbView' : engine.value}`
+			: dialectOf(engine.value) === 'opensearch'
+				? 'data.searchWherePlaceholder'
+				: dialectOf(engine.value) === 'cosmos'
+					? 'docStores.cosmosWherePlaceholder'
+					: 'data.wherePlaceholder';
+	const wherePlaceholder = computed(() =>
+		t(
+			isVectorEngine(engine.value)
+				? `vector.where.${engine.value}`
+				: sqlTable.value
+					? sqlWhere()
+					: firestoreTable.value
+						? 'docStores.firestoreWherePlaceholder'
+						: cypherTable.value
+							? relationshipTable.value
+								? 'graph.whereRelationshipPlaceholder'
+								: 'graph.wherePlaceholder'
+							: redisTable.value
+								? 'data.redisMatchPlaceholder'
+								: queueTable.value
+									? 'data.queueStatePlaceholder'
+									: 'data.mongoFilterPlaceholder',
+		),
+	);
 	/** MongoDB tables filter with documents instead of SQL conditions. */
 	const sqlTable = computed(() => isSqlPlatform(engine.value));
 	/** Neo4j, Memgraph: a label's nodes (`n`) or a relationship type's relationships (`r`, listed as `[TYPE]`), filtered in Cypher. */
@@ -339,17 +386,28 @@
 		if (name !== 'state' || !value) return applied.value.where;
 		return negate ? JOB_STATES.filter(s => s !== value).join(', ') : value;
 	};
+	/** A vector table's page as a console request. A filter it can not express (a sort on Milvus) becomes a comment. */
+	const vectorQuery = (filter: TableFilter, limit?: number): string => {
+		if (!isVectorEngine(engine.value)) return '';
+		try {
+			return vectorBrowseRequest(engine.value, props.schema, props.table, filter, limit, Object.fromEntries((shape.value?.columns ?? []).map(c => [c.name, c.type])));
+		} catch (err) {
+			return `# ${err instanceof Error ? err.message : String(err)}\n${vectorBrowseRequest(engine.value, props.schema, props.table, { where: filter.where }, limit)}`;
+		}
+	};
 	/** The table's query in the platform's language (consoles, "export all"). */
 	const tableQuery = (filter: TableFilter, limit?: number): string =>
-		sqlTable.value
-			? selectAll(engine.value, props.schema, props.table, limit, filter)
-			: queueTable.value
-				? queueCommands(props.table, filter.where, limit)
-				: redisTable.value
-					? `SCAN 0 MATCH ${JSON.stringify(filter.where?.trim() || props.table)} COUNT ${limit ?? 1000}`
-					: firestoreTable.value
-						? firestoreFind(props.table, filter, limit)
-						: mongoFind(props.table, filter, limit, props.schema === props.connection.database ? undefined : props.schema);
+		isVectorEngine(engine.value)
+			? vectorQuery(filter, limit)
+			: sqlTable.value
+				? selectAll(engine.value, props.schema, props.table, limit, filter)
+				: queueTable.value
+					? queueCommands(props.table, filter.where, limit)
+					: redisTable.value
+						? `SCAN 0 MATCH ${JSON.stringify(filter.where?.trim() || props.table)} COUNT ${limit ?? 1000}`
+						: firestoreTable.value
+							? firestoreFind(props.table, filter, limit)
+							: mongoFind(props.table, filter, limit, props.schema === props.connection.database ? undefined : props.schema);
 
 	async function headerMenu(event: MouseEvent, col: number): Promise<void> {
 		const name = result.value?.columns[col];
@@ -600,6 +658,7 @@
 			{ type: 'separator' },
 			{ id: 'record', label: t('data.record.open'), icon: PanelRight },
 			{ id: 'copy', label: t('data.edit.copy'), icon: ClipboardCopy },
+			...(many ? [] : exporter.vectorCopyItems(value)),
 			...exporter.copyItems(),
 			...(edits.editable.value
 				? [
@@ -632,7 +691,7 @@
 		const choice = await showContextMenu(event, items);
 		if (!choice || !result.value) return;
 		const cells = edits.rows.value.map(r => r.cells);
-		if (exporter.copyChoice(choice, props.connection, pick(result.value, cells, grid.value?.selection() ?? null), { schema: props.schema, name: props.table })) return;
+		if (exporter.copyChoice(choice, props.connection, pick(result.value, cells, grid.value?.selection() ?? null), { schema: props.schema, name: props.table }, value)) return;
 		actions[choice]?.();
 	}
 
@@ -704,6 +763,7 @@
 				<button type="button" role="tab" class="segment" :class="{ active: view === 'data' }" :aria-selected="view === 'data'" @click="view = 'data'">{{ t(ownView ? 'data.viewRaw' : 'data.viewData') }}</button>
 				<button type="button" role="tab" class="segment" :class="{ active: view === 'text' }" :aria-selected="view === 'text'" @click="view = 'text'">{{ t('data.viewText') }}</button>
 				<button type="button" role="tab" class="segment" :class="{ active: view === 'structure' }" :aria-selected="view === 'structure'" @click="view = 'structure'">{{ t('data.viewStructure') }}</button>
+				<button v-if="settingsTable" type="button" role="tab" class="segment" :class="{ active: view === 'settings' }" :aria-selected="view === 'settings'" @click="view = 'settings'">{{ t('searchPlatforms.settings.tab') }}</button>
 			</div>
 			<span class="ml-auto" />
 
@@ -724,7 +784,9 @@
 					<span v-if="readOnlyText" class="flex items-center gap-1.5 px-2 text-xs text-zinc-400"><Lock class="size-3.5" /> {{ readOnlyText }}</span>
 					<template v-else-if="edits.editable.value">
 						<button type="button" class="tool" :title="t('data.edit.addRow')" @click="addRow"><Plus class="size-4" /></button>
-						<button type="button" class="tool" :title="`${t('data.edit.deleteRow')} (${shortcut('Mod-Backspace')})`" :disabled="selectedRow === null" @click="selectedRow !== null && edits.toggleDelete(selectedRow)"><Minus class="size-4" /></button>
+						<button type="button" class="tool" :title="`${t('data.edit.deleteRow')} (${shortcut('Mod-Backspace')})`" :disabled="selectedRow === null" @click="selectedRow !== null && edits.toggleDelete(selectedRow)"
+							><Minus class="size-4"
+						/></button>
 						<span class="mx-1 h-4 w-px bg-zinc-200" />
 					</template>
 				</template>
@@ -736,7 +798,19 @@
 				class="tool"
 				:title="t('data.refresh')"
 				:disabled="status !== 'connected' || loading"
-				@click="view === 'structure' ? loadStructure() : view === 'dashboard' ? dashboard?.refresh() : view === 'keys' ? keyBrowser?.refresh() : view === 'documents' ? documentView?.refresh() : load()"
+				@click="
+					view === 'settings'
+						? settingsView?.refresh()
+						: view === 'structure'
+							? loadStructure()
+							: view === 'dashboard'
+								? dashboard?.refresh()
+								: view === 'keys'
+									? keyBrowser?.refresh()
+									: view === 'documents'
+										? documentView?.refresh()
+										: load()
+				"
 				><RefreshCw class="size-4" :class="{ 'animate-spin': loading }"
 			/></button>
 
@@ -762,6 +836,10 @@
 			<NotConnected v-if="status !== 'connected'" :status="status" :connection-id="connection.id" />
 			<RedisBrowser v-else ref="keyBrowser" :connection="connection" :schema="schema" :table="table" />
 		</div>
+		<div v-else-if="view === 'settings'" class="flex min-h-0 flex-1">
+			<NotConnected v-if="status !== 'connected'" :status="status" :connection-id="connection.id" />
+			<SearchSettingsView v-else ref="settingsView" :connection="connection" :schema="schema" :table="table" />
+		</div>
 		<div v-else-if="view === 'dashboard'" class="min-h-0 flex-1">
 			<NotConnected v-if="status !== 'connected'" :status="status" :connection-id="connection.id" />
 			<QueueDashboard v-else ref="dashboard" :connection="connection" :schema="schema" :table="table" :queue="queueStatus" @changed="loadQueueStatus" />
@@ -777,7 +855,28 @@
 				</label>
 				<label v-if="filterLabels.order" class="flex h-full w-72 shrink-0 items-center gap-2.5 border-l border-zinc-200 pl-4">
 					<span class="shrink-0 font-mono text-[11px] text-zinc-400">{{ filterLabels.order }}</span>
-					<SqlFilterInput v-model="orderBy" :engine="engine" :columns="filterColumns" :placeholder="t(dialectOf(engine) === 'cosmos' ? 'docStores.cosmosOrderPlaceholder' : firestoreTable ? 'docStores.firestoreOrderPlaceholder' : sqlTable ? 'data.orderByPlaceholder' : cypherTable ? 'graph.orderPlaceholder' : 'data.mongoSortPlaceholder')" :label="filterLabels.order.toLowerCase()" @submit="apply" />
+					<SqlFilterInput
+						v-model="orderBy"
+						:engine="engine"
+						:columns="filterColumns"
+						:placeholder="
+							t(
+								vectorTable
+									? 'vector.orderPlaceholder'
+									: dialectOf(engine) === 'cosmos'
+										? 'docStores.cosmosOrderPlaceholder'
+										: firestoreTable
+											? 'docStores.firestoreOrderPlaceholder'
+											: sqlTable
+												? 'data.orderByPlaceholder'
+												: cypherTable
+													? 'graph.orderPlaceholder'
+													: 'data.mongoSortPlaceholder',
+							)
+						"
+						:label="filterLabels.order.toLowerCase()"
+						@submit="apply"
+					/>
 				</label>
 				<div v-if="hasQueries(connection.engine)" class="flex h-full shrink-0 items-center border-l border-zinc-200 px-1.5">
 					<button type="button" class="grid size-6 place-items-center rounded text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-800" :title="t('data.openInConsole')" @click="openQueryConsole">

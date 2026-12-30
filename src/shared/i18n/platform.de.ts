@@ -10,6 +10,10 @@ const platformDe: typeof platformEn = {
 		win32: 'Sperrt, sobald der Rechner schläft oder der Bildschirm gesperrt wird.',
 		linux: 'Sperrt, sobald der Rechner in den Ruhezustand geht.',
 	},
+	install: {
+		win32: 'Installiere es, zum Beispiel mit winget, und versuche es dann erneut',
+		linux: 'Installiere es, zum Beispiel mit dem Paketmanager, und versuche es dann erneut',
+	},
 };
 
 export default platformDe;

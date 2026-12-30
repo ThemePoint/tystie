@@ -1,5 +1,6 @@
 <script setup lang="ts">
-	import { dialectOf, isBroker, isKafka, isNats, isObjectStorage } from '../../../shared/platforms';
+	import { dialectOf, isBroker, isKafka, isKvStore, isNats, isObjectStorage } from '../../../shared/platforms';
+	import { kvScopeOf } from '../../../shared/kvStore';
 	import { kafkaNode } from '../../../shared/kafka';
 	import { natsNode } from '../../../shared/nats';
 	import { isCloudQueue } from '../../../shared/platforms';
@@ -89,8 +90,9 @@
 		if (isObjectStorage(engine)) return Archive;
 		if (isBroker(engine)) return tab.table ? { exchange: Shuffle, connection: Plug, policy: ScrollText, shovel: Shovel, queue: ListOrdered }[brokerNode(tab.table).kind] : ListOrdered;
 		if (isKafka(engine)) return tab.table ? (kafkaNode(tab.table)?.kind === 'group' ? UsersRound : Logs) : Network;
+		if (isKvStore(engine)) return KeyRound;
 		if (isNats(engine)) return { core: ServerIcon, stream: Logs, kv: KeyRound, object: Archive }[natsNode(tab.table ?? '')?.kind ?? 'core'];
-		if (isCloudQueue(engine)) return { queue: ListOrdered, topic: Radio, subscription: Rss }[(tab.table && cqNode(tab.table)?.kind) || 'queue'];
+		if (isCloudQueue(engine)) return { queue: ListOrdered, topic: Radio, subscription: Rss, stream: Logs }[(tab.table && cqNode(tab.table)?.kind) || 'queue'];
 		return ICONS.table;
 	}
 
@@ -119,6 +121,13 @@
 				if (engine && isKafka(engine)) return (tab.table && kafkaNode(tab.table)?.name) || connectionName(tab);
 				// NATS: the picked stream, bucket or store, else the connection.
 				if (engine && isNats(engine)) return (tab.table && natsNode(tab.table)?.name) || connectionName(tab);
+				// Memcached, etcd, Consul: the folder, or the connection for all keys.
+				if (engine && isKvStore(engine)) {
+					// Consul with several datacenters, partitions or namespaces: where the keys are, too.
+					const where = Object.values(kvScopeOf(tab.schema) ?? {}).join(' · ');
+					const what = !tab.table || tab.table === '*' ? `${connectionName(tab)} · ${t('explorer.allKeys')}` : tab.table;
+					return where ? `${what} · ${where}` : what;
+				}
 				// SQS, Pub/Sub, Service Bus: the picked queue, topic or subscription, else the connection.
 				if (engine && isCloudQueue(engine)) return (tab.table && cqNode(tab.table)?.name) || connectionName(tab);
 				return tab.table ?? '';

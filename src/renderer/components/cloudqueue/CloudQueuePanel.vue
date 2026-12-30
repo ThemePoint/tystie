@@ -3,7 +3,7 @@
 	import { useI18n } from 'vue-i18n';
 	import { ChevronRight, Eraser, Eye, History, Loader2, RotateCcw, Send, Undo2, X } from 'lucide-vue-next';
 	import type { Connection } from '../../../shared/ipc';
-	import { CQ_RESUBMIT_MAX, cqNode, type CloudQueueService, type CqEntityDetail, type CqEntityRow, type CqMessage, type CqNode, type CqPeekEffect } from '../../../shared/cloudQueue';
+	import { CQ_POSITIONS, CQ_RESUBMIT_MAX, cqNode, type CloudQueueService, type CqEntityDetail, type CqEntityRow, type CqMessage, type CqNode, type CqPeekEffect, type CqPosition } from '../../../shared/cloudQueue';
 	import { formatBytes, formatCount, formatDateTime } from '../../format';
 	import { useConfirm } from '../../composables/useConfirm';
 	import { isProtected } from '../../composables/useEnvironments';
@@ -13,6 +13,8 @@
 	import UiCodeView from '../ui/UiCodeView.vue';
 	import UiSelect from '../ui/UiSelect.vue';
 	import CloudQueueSendForm from './CloudQueueSendForm.vue';
+	import ValueDecoder from '../data/ValueDecoder.vue';
+	import { decodable } from '../data/valueFormats';
 	import { bodyView, countText, summaryOf } from './cloudQueueFormat';
 
 	/**
@@ -67,6 +69,10 @@
 		if (!e) return [];
 		const out: string[] = [];
 		if (e.kind === 'topic') out.push(t('cloudQueue.counts.subscriptions', { n: countText(e.subscriptions) }, e.subscriptions ?? 2));
+		if (e.kind === 'stream') {
+			if (e.shards !== null && e.shards !== undefined) out.push(t('cloudQueue.counts.shards', { n: countText(e.shards) }, e.shards));
+			if (e.consumers) out.push(t('cloudQueue.counts.consumers', { n: countText(e.consumers) }, e.consumers));
+		}
 		if (e.active !== null) out.push(t(`cloudQueue.counts.active.${props.service}`, { n: countText(e.active) }));
 		if (e.inFlight !== null) out.push(t('cloudQueue.counts.inFlight', { n: countText(e.inFlight) }));
 		if (e.scheduled !== null && (e.scheduled || props.service !== 'sqs')) out.push(t(`cloudQueue.counts.scheduled.${props.service}`, { n: countText(e.scheduled) }));
@@ -123,6 +129,7 @@
 		const e = entity.value;
 		if (!e) return '';
 		if (props.service === 'sqs') return e.maxReceiveCount !== null && e.deadLetterTarget ? t('cloudQueue.peek.noteSqsRedrive', { n: e.maxReceiveCount, dlq: e.deadLetterTarget }) : t('cloudQueue.peek.noteSqs');
+		if (props.service === 'kinesis') return position.value === 'LATEST' ? `${t('cloudQueue.peek.noteKinesis')} ${t('cloudQueue.peek.noteLatest')}` : t('cloudQueue.peek.noteKinesis');
 		if (props.service === 'pubsub') return e.maxDeliveries !== null && e.deadLetterTarget ? t('cloudQueue.peek.notePubsubDeadLetter', { n: e.maxDeliveries, topic: e.deadLetterTarget }) : t('cloudQueue.peek.notePubsub');
 		return t('cloudQueue.peek.noteServicebus');
 	});
@@ -133,7 +140,9 @@
 		if (acknowledge && !(await ask(t('cloudQueue.peek.ackTitle', { name: e.name }), t('cloudQueue.peek.ackMessage', { n: peekCount.value }), t('cloudQueue.peek.ackConfirm')))) return;
 		peeking.value = true;
 		try {
-			const result = await request(props.connection.id, { op: 'peek', table: props.table, count: Number(peekCount.value), deadLetter: source.value === 'deadLetter', ack: acknowledge });
+			const at = new Date(peekAt.value).getTime();
+			const stream = props.service === 'kinesis' ? { position: position.value, ...(position.value === 'AT_TIMESTAMP' ? { at } : {}), ...(shard.value ? { shard: shard.value } : {}) } : {};
+			const result = await request(props.connection.id, { op: 'peek', table: props.table, count: Number(peekCount.value), deadLetter: source.value === 'deadLetter', ack: acknowledge, ...stream });
 			if (result.op === 'peek') {
 				messages.value = result.messages;
 				effect.value = result.effect;
@@ -145,6 +154,30 @@
 		} finally {
 			peeking.value = false;
 		}
+	}
+	// Kinesis: where reading starts, and from which shard.
+	const position = ref<CqPosition>('TRIM_HORIZON');
+	const positionOptions = computed(() => CQ_POSITIONS.map(p => ({ value: p, label: t(`cloudQueue.peek.positions.${p}`) })));
+	const peekAt = ref<string>('');
+	const shard = ref<string>('');
+	const shardOptions = computed(() => [{ value: '', label: t('cloudQueue.peek.allShards') }, ...(entity.value?.shardList ?? []).map(s => ({ value: s.id, label: `${s.id}${s.open ? '' : ` · ${t('cloudQueue.shards.closed')}`}` }))]);
+	watch(
+		() => props.table,
+		() => {
+			position.value = 'TRIM_HORIZON';
+			shard.value = '';
+		},
+	);
+	const peekReady = computed(() => canPeek.value && (props.service !== 'kinesis' || position.value !== 'AT_TIMESTAMP' || Number.isFinite(new Date(peekAt.value).getTime())));
+	function readShard(id: string): void {
+		shard.value = id;
+		void peek();
+	}
+	/** A body as a cell for the value decoder: binary as `\x` + hex, text as it is. */
+	function cellOf(m: CqMessage): string {
+		if (m.encoding === 'string') return m.body;
+		const bytes = Uint8Array.from(atob(m.body), c => c.charCodeAt(0));
+		return `\\x${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
 	}
 	const entries = (record: Record<string, string>): [string, string][] => Object.entries(record);
 	const systemLabel = (k: string): string => (te(`cloudQueue.system.${k}`) ? t(`cloudQueue.system.${k}`) : k);
@@ -267,20 +300,27 @@
 				<!-- The next messages -->
 				<section v-if="entity.can.peek || entity.can.peekDeadLetter">
 					<div class="flex flex-wrap items-center gap-2">
-						<button type="button" class="btn-primary h-8! px-3! text-xs whitespace-nowrap" :disabled="peeking || !canPeek" @click="peek">
+						<button type="button" class="btn-primary h-8! px-3! text-xs whitespace-nowrap" :disabled="peeking || !peekReady" @click="peek">
 							<Loader2 v-if="peeking" class="size-3.5 animate-spin" /><Eye v-else class="size-3.5" />{{
-								t(service === 'pubsub' ? (ack && writable ? 'cloudQueue.peek.pullAck' : 'cloudQueue.peek.pull') : messages ? 'cloudQueue.peek.again' : 'cloudQueue.peek.button')
+								t(service === 'pubsub' ? (ack && writable ? 'cloudQueue.peek.pullAck' : 'cloudQueue.peek.pull') : service === 'kinesis' ? 'cloudQueue.peek.read' : messages ? 'cloudQueue.peek.again' : 'cloudQueue.peek.button')
 							}}
 						</button>
 						<UiSelect v-model="peekCount" variant="quiet" :options="peekOptions" :label="t('cloudQueue.peek.howMany')" />
+						<template v-if="service === 'kinesis'">
+							<UiSelect v-model="position" variant="quiet" :options="positionOptions" :label="t('cloudQueue.peek.position')" />
+							<UiSelect v-if="(entity.shardList?.length ?? 0) > 1" v-model="shard" variant="quiet" :options="shardOptions" :label="t('cloudQueue.peek.shard')" />
+						</template>
 						<UiSelect v-if="sources.length > 1" v-model="source" variant="quiet" :options="sources" :label="t('cloudQueue.peek.from')" />
 					</div>
 					<label v-if="service === 'pubsub' && writable" class="mt-2 flex items-center gap-2 text-xs text-zinc-700"><UiCheckbox v-model="ack" :label="t('cloudQueue.peek.ack')" />{{ t('cloudQueue.peek.ack') }}</label>
+					<label v-if="service === 'kinesis' && position === 'AT_TIMESTAMP'" class="mt-2 flex items-center gap-2 text-xs text-zinc-700"
+						>{{ t('cloudQueue.peek.at') }}<input v-model="peekAt" type="datetime-local" step="1" class="field-input h-8 w-56 text-xs"
+					/></label>
 					<p class="hint mt-2">{{ peekNote }}</p>
 					<p v-if="entity.noPeekWhy && !entity.can.peek && source === 'deadLetter'" class="hint mt-1">{{ t(`cloudQueue.why.${entity.noPeekWhy}`) }}</p>
 
 					<div v-if="messages" class="mt-3 overflow-hidden rounded-lg border border-zinc-200">
-						<p v-if="!messages.length" class="px-4 py-6 text-center text-xs text-zinc-500">{{ t('cloudQueue.peek.empty') }}</p>
+						<p v-if="!messages.length" class="px-4 py-6 text-center text-xs text-zinc-500">{{ t(service === 'kinesis' ? 'cloudQueue.peek.emptyStream' : 'cloudQueue.peek.empty') }}</p>
 						<div v-for="(m, i) in messages" :key="m.id + i" class="border-zinc-100 not-first:border-t">
 							<button type="button" class="message-row" :aria-expanded="openMessage === i" @click="openMessage = openMessage === i ? null : i">
 								<ChevronRight class="size-3.5 shrink-0 text-zinc-400 transition-transform" :class="{ 'rotate-90': openMessage === i }" />
@@ -288,8 +328,9 @@
 								<span class="shrink-0 text-zinc-400 tabular-nums">{{ formatBytes(m.bytes) }}</span>
 							</button>
 							<div v-if="openMessage === i" class="flex flex-col gap-3 border-t border-zinc-100 bg-zinc-50/60 p-3 text-xs" data-selectable>
-								<p v-if="bodyView(m).kind === 'binary'" class="text-zinc-500">{{ t('cloudQueue.peek.binaryBody', { size: formatBytes(m.bytes) }) }}</p>
-								<UiCodeView v-else :text="bodyView(m).text" :language="bodyView(m).kind === 'json' ? 'json' : 'text'" fit :max-height="320" class="rounded-md border border-zinc-200 bg-white" />
+								<p v-if="bodyView(m).kind === 'binary' && (m.truncated || !decodable(cellOf(m)))" class="text-zinc-500">{{ t('cloudQueue.peek.binaryBody', { size: formatBytes(m.bytes) }) }}</p>
+								<UiCodeView v-else-if="bodyView(m).kind !== 'binary'" :text="bodyView(m).text" :language="bodyView(m).kind === 'json' ? 'json' : 'text'" fit :max-height="320" class="rounded-md border border-zinc-200 bg-white" />
+								<ValueDecoder v-if="!m.truncated && decodable(cellOf(m))" :value="cellOf(m)" class="bg-white" />
 								<p v-if="m.truncated" class="text-zinc-500">{{ t('cloudQueue.peek.truncated', { size: formatBytes(m.bytes) }) }}</p>
 								<dl class="facts">
 									<dt>{{ t('cloudQueue.system.id') }}</dt>
@@ -357,16 +398,32 @@
 					</form>
 				</section>
 
+				<!-- Kinesis: the shards -->
+				<section v-if="entity.shardList?.length">
+					<h3 class="section-title">{{ t('cloudQueue.shards.title') }}</h3>
+					<ul class="text-xs">
+						<li v-for="s in entity.shardList" :key="s.id" class="list-row" :title="s.startSequence">
+							<span class="min-w-0 flex-1 truncate font-mono text-zinc-800">{{ s.id }}</span>
+							<span class="shrink-0" :class="s.open ? 'text-zinc-600' : 'text-zinc-400'">{{ t(s.open ? 'cloudQueue.shards.open' : 'cloudQueue.shards.closed') }}</span>
+							<span class="w-32 shrink-0 truncate font-mono text-[11px] text-zinc-400" :title="s.hashRange">{{ s.hashRange }}</span>
+							<span v-if="s.parent" class="w-24 shrink-0 truncate text-zinc-400">{{ t('cloudQueue.shards.parent', { id: s.parent }) }}</span>
+							<button type="button" class="quiet-button" :disabled="peeking" :title="t('cloudQueue.shards.read')" @click="readShard(s.id)"><Eye class="size-3.5" /></button>
+						</li>
+					</ul>
+				</section>
+
 				<!-- Sending -->
 				<section v-if="entity.can.send && writable">
 					<button type="button" class="section-toggle" :aria-expanded="sendOpen" @click="sendOpen = !sendOpen">
-						<ChevronRight class="size-3.5 text-zinc-400 transition-transform" :class="{ 'rotate-90': sendOpen }" />{{ t(entity.kind === 'topic' ? 'cloudQueue.send.sectionTopic' : 'cloudQueue.send.section') }}
+						<ChevronRight class="size-3.5 text-zinc-400 transition-transform" :class="{ 'rotate-90': sendOpen }" />{{
+							t(entity.kind === 'topic' ? 'cloudQueue.send.sectionTopic' : entity.kind === 'stream' ? 'cloudQueue.send.sectionKinesis' : 'cloudQueue.send.section')
+						}}
 					</button>
 					<CloudQueueSendForm v-if="sendOpen" class="mt-3" :connection="connection" :service="service" :table="table" :entity="entity" :prefill="prefill" @sent="sent" />
 				</section>
 
 				<!-- Relations -->
-				<section v-if="entity.topic || entity.deadLetterTarget || entity.deadLetterSources.length || entity.subscriptionNames.length">
+				<section v-if="entity.topic || entity.deadLetterTarget || entity.deadLetterSources.length || entity.subscriptionNames.length || entity.consumerNames?.length">
 					<h3 class="section-title">{{ t('cloudQueue.relations.title') }}</h3>
 					<dl class="facts text-xs">
 						<template v-if="entity.kind === 'subscription' && entity.topic">
@@ -392,6 +449,10 @@
 							<dd class="flex flex-wrap gap-x-2">
 								<button v-for="s in entity.deadLetterSources" :key="s" type="button" class="link" @click="emit('open', { kind: 'queue', name: s })">{{ s }}</button>
 							</dd>
+						</template>
+						<template v-if="entity.consumerNames?.length">
+							<dt>{{ t('cloudQueue.relations.consumers') }}</dt>
+							<dd class="whitespace-normal!">{{ entity.consumerNames.join(', ') }}</dd>
 						</template>
 						<template v-if="entity.subscriptionNames.length">
 							<dt>{{ t('cloudQueue.relations.subscriptions') }}</dt>

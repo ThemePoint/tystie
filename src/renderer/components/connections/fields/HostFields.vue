@@ -123,6 +123,16 @@
 				:placeholder="extra.placeholder"
 				@update:model-value="setParam(extra.param, $event)"
 			/>
+			<!-- A secret (Confluent's Schema Registry secret): into the vault with the connection, never into its parameters. -->
+			<PasswordInput
+				v-else-if="extra.secret"
+				:model-value="form.paramSecrets[extra.param] ?? ''"
+				:label="t(`connectionDialog.fields.${extra.label}`)"
+				autocomplete="new-password"
+				:placeholder="editing ? t('connectionDialog.passwordKeep') : undefined"
+				compact
+				@update:model-value="form.paramSecrets = { ...form.paramSecrets, [extra.param]: $event }"
+			/>
 			<component :is="extra.options ? 'div' : 'label'" v-else class="block">
 				<span class="field-label">{{ t(`connectionDialog.fields.${extra.label}`) }}</span>
 				<!-- A choice (Kafka's TLS and SASL mechanism); the first option is the default and stores nothing. -->

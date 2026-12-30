@@ -34,13 +34,14 @@ export interface UrlFormat {
  * The SQL a platform speaks: quoting, parameters, statement splitting, editor highlighting, DDL and
  * plans follow the dialect, so a PostgreSQL-compatible database (CockroachDB, Redshift, …) shares them.
  */
-export const SQL_DIALECTS = ['postgres', 'mysql', 'sqlserver', 'sqlite', 'clickhouse', 'duckdb', 'oracle', 'snowflake', 'bigquery', 'databricks', 'mongodb', 'redis', 'cassandra', 'dynamodb', 'couchbase', 'cosmos', 'firestore', 'storage', 'broker', 'opensearch', 'kafka', 'cloudqueue', 'nats', 'cypher', 'influxdb', 'prometheus'] as const;
+export const SQL_DIALECTS = ['postgres', 'mysql', 'sqlserver', 'sqlite', 'clickhouse', 'duckdb', 'oracle', 'snowflake', 'bigquery', 'databricks', 'trino', 'mongodb', 'redis', 'cassandra', 'dynamodb', 'couchbase', 'cosmos', 'firestore', 'storage', 'broker', 'opensearch', 'kafka', 'cloudqueue', 'nats', 'cypher', 'influxdb', 'prometheus', 'loki', 'kvstore', 'hazelcast', 'ignite', 'vector', 'rest', 'bigtable'] as const;
 export type SqlDialect = (typeof SQL_DIALECTS)[number];
 
 /** Editor highlighting (CodeMirror's SQL dialects). */
-export type HighlightDialect = 'postgresql' | 'mysql' | 'mariadb' | 'mssql' | 'sqlite' | 'plsql' | 'cassandra' | 'standard';
+/** `questdb`, `streaming`, `cratedb`, `starrocks`: PostgreSQL's or MySQL's highlighting with the product's own keywords (see renderer query/dialects). */
+export type HighlightDialect = 'postgresql' | 'mysql' | 'mariadb' | 'mssql' | 'sqlite' | 'plsql' | 'cassandra' | 'standard' | 'questdb' | 'streaming' | 'cratedb' | 'starrocks';
 /** Formatter language (sql-formatter). */
-export type FormatterLanguage = 'postgresql' | 'mysql' | 'mariadb' | 'transactsql' | 'sqlite' | 'redshift' | 'plsql' | 'snowflake' | 'bigquery' | 'spark' | 'duckdb' | 'clickhouse' | 'n1ql' | 'sql';
+export type FormatterLanguage = 'postgresql' | 'mysql' | 'mariadb' | 'transactsql' | 'sqlite' | 'redshift' | 'plsql' | 'snowflake' | 'bigquery' | 'spark' | 'duckdb' | 'clickhouse' | 'n1ql' | 'trino' | 'sql';
 
 interface PlatformBase {
 	id: string;
@@ -52,7 +53,7 @@ interface PlatformBase {
 	label: string;
 	icon: PlatformIcon;
 	/** Speaks this platform's protocol and SQL, through its driver (TiDB: MySQL); its URLs are accepted too. */
-	variantOf?: 'postgres' | 'mysql' | 'redis' | 'cassandra' | 'sqlite';
+	variantOf?: 'postgres' | 'mysql' | 'redis' | 'cassandra' | 'sqlite' | 'kafka' | 'duckdb';
 	/**
 	 * The same server underneath (a distribution or a hosted service of it): every feature of `variantOf`
 	 * applies. Without it each feature opts the variant in on its own (see `baseOf`).
@@ -75,6 +76,8 @@ export interface ExtraField {
 	when?: { param: string; values: readonly string[] };
 	/** A file path, typed or picked (main reads the file when connecting), e.g. a NATS creds file. */
 	file?: boolean;
+	/** A secret (a Schema Registry API secret): a password field, kept in the vault, never in the params. */
+	secret?: boolean;
 }
 
 /** A choice (one of the extra fields) that changes the login fields, e.g. NATS: password, token, NKey or creds file. */

@@ -102,12 +102,33 @@ async function gcpProject(project: string): Promise<ImportCandidate[]> {
 		on('alloydb.googleapis.com') ? quiet(gcpAlloyDb(project)) : [],
 		on('redis.googleapis.com') ? quiet(gcpRedis(project)) : [],
 		on('storage.googleapis.com') || on('storage-api.googleapis.com') ? quiet(gcpStorage(project)) : [],
+		enabled?.has('spanner.googleapis.com') ? quiet(gcpSpanner(project)) : [],
 		// BigQuery is the project itself; only offered when it is in use there.
 		enabled?.has('bigquery.googleapis.com')
 			? [{ key: `gcp:${project}:bigquery`, name: `BigQuery · ${project}`, engine: 'bigquery' as const, database: project, user: '', host: 'bigquery.googleapis.com', port: 443, auth: 'google-iam', folder: project }]
 			: [],
 	]);
 	return parts.flat();
+}
+
+/** Spanner: one connection per instance (its databases are the schemas). */
+async function gcpSpanner(project: string): Promise<ImportCandidate[]> {
+	const list = arr(await json<unknown[]>('gcloud', ['spanner', 'instances', 'list', `--project=${project}`, '--format=json(name,displayName)']));
+	return list.map(obj).map(i => {
+		const instance = str(i.name).split('/').pop() ?? '';
+		return {
+			key: `gcp:${project}:spanner:${instance}`,
+			name: `Spanner · ${str(i.displayName) || instance}`,
+			engine: 'spanner' as const,
+			host: 'spanner.googleapis.com',
+			port: 443,
+			database: project,
+			user: '',
+			auth: 'google-iam',
+			folder: project,
+			params: { instance },
+		};
+	});
 }
 
 async function gcpCloudSql(project: string): Promise<ImportCandidate[]> {
@@ -258,6 +279,37 @@ async function awsScan(profile: string, region: string): Promise<ImportCandidate
 		if (!host) continue;
 		out.push({ key: `aws:${region}:mq:${str(b.BrokerId)}`, name: str(b.BrokerName), engine: 'rabbitmq', host, port: 443, database: '', user: str(obj(arr(b.Users)[0]).Username), auth: 'password', folder });
 	}
+	// Kinesis Data Streams: one connection for the region's streams, when it has any.
+	const streams = await json<Json>('aws', ['kinesis', 'list-streams', '--max-items', '1', ...base]).catch((): Json => ({}));
+	if (arr(streams.StreamNames).length || arr(streams.StreamSummaries).length)
+		out.push({
+			key: `aws:${region}:kinesis`,
+			name: `Kinesis · ${region}`,
+			engine: 'kinesis',
+			host: `kinesis.${region}.amazonaws.com`,
+			port: 443,
+			database: region,
+			user: '',
+			auth: 'aws-iam',
+			folder,
+			...(profile && profile !== 'default' ? { params: { profile } } : {}),
+		});
+	// Athena: one connection per region, when its data catalog has databases (the workgroup `primary` always exists).
+	const athena = await json<Json>('aws', ['athena', 'list-databases', '--catalog-name', 'AwsDataCatalog', '--max-results', '50', ...base]).catch((): Json => ({}));
+	const databases = arr(athena.DatabaseList).filter(d => str(obj(d).Name) !== 'default');
+	if (databases.length)
+		out.push({
+			key: `aws:${region}:athena`,
+			name: `Athena · ${region}`,
+			engine: 'athena',
+			host: `athena.${region}.amazonaws.com`,
+			port: 443,
+			database: region,
+			user: '',
+			auth: 'aws-iam',
+			folder,
+			...(profile && profile !== 'default' ? { params: { profile } } : {}),
+		});
 	return out.filter(c => c.port);
 }
 

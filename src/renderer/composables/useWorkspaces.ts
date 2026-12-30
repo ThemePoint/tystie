@@ -62,7 +62,7 @@ function sortOut<T extends WorkspaceTab>(tabs: T[]): { ok: T[]; skipped: Skipped
 	return sortOutTabs(
 		tabs,
 		{
-			connections: explorer.connections.value.map(c => ({ id: c.id, sqlTables: isSqlPlatform(c.engine) && dialectOf(c.engine) !== 'opensearch' })),
+			connections: explorer.connections.value.map(c => ({ id: c.id, sqlTables: isSqlPlatform(c.engine) && dialectOf(c.engine) !== 'opensearch' && dialectOf(c.engine) !== 'rest' })),
 			consoles: docs.consoles.value.map(c => c.id),
 			files: docs.files.value.map(f => f.id),
 			virtualViews: explorer.virtualViews.value.map(v => v.id),

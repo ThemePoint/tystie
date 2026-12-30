@@ -1,8 +1,9 @@
 import { ref, watch } from 'vue';
 import type { CellValue } from '../../../shared/ipc';
+import { isVectorType, looksLikeVectors } from '../../../shared/vectors';
 
 /** How a column's values are shown: the type decides font, alignment and formatting. */
-export type CellKind = 'text' | 'number' | 'id' | 'time' | 'bool' | 'json';
+export type CellKind = 'text' | 'number' | 'id' | 'time' | 'bool' | 'json' | 'vector';
 
 /** What the grid knows about a column beyond its name (only tables have it). */
 export interface ColumnMeta {
@@ -20,6 +21,7 @@ const ID = /^(?=.*\d)[0-9a-z_-]{16,}$/i;
 const BOOL_VALUES = /^(t|f|true|false)$/i;
 
 function kindOfType(type: string): CellKind | null {
+	if (isVectorType(type)) return 'vector';
 	const t = type.toLowerCase();
 	if (/^(bool|boolean|bit)$|tinyint\(1\)/.test(t)) return 'bool';
 	if (/json/.test(t)) return 'json';
@@ -38,6 +40,7 @@ export function kindOf(values: CellValue[], meta?: ColumnMeta): CellKind {
 	if (sample.every(v => NUMBER.test(v))) return 'number';
 	if (sample.every(v => TIME.test(v))) return 'time';
 	if (sample.every(v => BOOL_VALUES.test(v)) && meta?.type !== undefined) return 'bool';
+	if (looksLikeVectors(sample.slice(0, 10))) return 'vector';
 	if (sample.every(v => /^[[{]/.test(v.trim()) && isJson(v))) return 'json';
 	if (sample.every(v => ID.test(v))) return 'id';
 	return 'text';

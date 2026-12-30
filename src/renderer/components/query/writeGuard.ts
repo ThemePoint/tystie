@@ -83,6 +83,13 @@ export function countOf(result: QueryResult | undefined, how: WriteCheck['countR
 		const keys = result.rows.filter(r => /^db\d+$/.test(String(r[1] ?? ''))).map(r => Number(/(?:^|,)keys=(\d+)/.exec(String(r[2] ?? ''))?.[1]));
 		return keys.every(Number.isFinite) ? keys.reduce((a, b) => a + b, 0) : undefined;
 	}
+	// The rows a read returned (Chroma: the ids a delete would match).
+	if (how === 'rows') return result.rows.length;
+	if (how === 'curr_items') {
+		const row = result.rows.find(r => r[0] === 'curr_items');
+		const items = Number(row?.[1]);
+		return row && Number.isFinite(items) ? items : undefined;
+	}
 	const n = Number(result.rows[0]?.[0]);
 	return result.rows[0]?.[0] !== null && result.rows[0]?.[0] !== '' && Number.isFinite(n) ? n : undefined;
 }
@@ -134,7 +141,10 @@ export async function guardRun(input: GuardInput): Promise<GuardResult> {
 		// After `use` / `SELECT` in the same run, a count now would count elsewhere.
 		const countable = !!check.countSql && !moved;
 		// In a transaction the exact number shows up afterwards, before anything is committed.
-		const counted = countable && (counting || unfiltered) && !transaction ? countOf(await input.read(check.countSql!, check.countRead === 'keyspace' ? 1000 : 1), check.countRead) : undefined;
+		const counted =
+			countable && (counting || unfiltered) && !transaction
+				? countOf(await input.read(check.countSql!, check.countRead === 'keyspace' || check.countRead === 'curr_items' ? 1000 : check.countRead === 'rows' ? 100_000 : 1), check.countRead)
+				: undefined;
 		if (input.stopped()) return { ok: false };
 		const rows = counted !== undefined && check.limit !== undefined ? Math.min(counted, check.limit) : counted;
 		const large = rows !== undefined && rows > settings.rowThreshold;

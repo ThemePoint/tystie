@@ -24,7 +24,9 @@
 		"format:check": "prettier --check ."
 	},
 	"dependencies": {
+		"@aws-sdk/client-athena": "^3.1198.0",
 		"@aws-sdk/client-dynamodb": "^3.1197.0",
+		"@aws-sdk/client-kinesis": "^3.1198.0",
 		"@aws-sdk/client-s3": "^3.1198.0",
 		"@aws-sdk/client-sqs": "^3.1198.0",
 		"@aws-sdk/credential-providers": "^3.1197.0",
@@ -45,6 +47,7 @@
 		"@codemirror/view": "^6.44.5",
 		"@dagrejs/dagre": "^3.1.5",
 		"@duckdb/node-api": "^2.0.1-r.2",
+		"@google-cloud/bigtable-api": "^0.14.1",
 		"@google-cloud/cloud-sql-connector": "^1.13.2",
 		"@google-cloud/firestore": "^9.4.1",
 		"@nats-io/jetstream": "^3.5.0",
@@ -52,6 +55,7 @@
 		"@nats-io/obj": "^3.5.0",
 		"@nats-io/transport-node": "^3.5.0",
 		"@prometheus-io/codemirror-promql": "^0.317.0",
+		"apache-ignite-client": "^1.0.0",
 		"bullmq": "^6.9.3",
 		"cassandra-driver": "^4.10.0",
 		"codemirror": "^6.0.2",
@@ -61,6 +65,7 @@
 		"electron-squirrel-startup": "^1.0.1",
 		"fzstd": "^0.1.1",
 		"google-auth-library": "^11.4.1",
+		"hazelcast-client": "^5.7.0",
 		"ioredis": "^6.2.0",
 		"kafkajs": "^2.2.4",
 		"long": "^5.3.1",

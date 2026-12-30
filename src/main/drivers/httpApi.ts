@@ -18,7 +18,7 @@ export interface HttpReply {
 }
 
 export interface HttpOptions {
-	method?: 'GET' | 'POST';
+	method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD';
 	query?: Record<string, string | string[] | undefined>;
 	body?: string | Buffer;
 	contentType?: string;

@@ -14,6 +14,7 @@
 	import UiJsonEditor from '../ui/UiJsonEditor.vue';
 	import UiArrayEditor from '../ui/UiArrayEditor.vue';
 	import ValueDecoder from './ValueDecoder.vue';
+	import VectorValue from './VectorValue.vue';
 	import { decodable } from './valueFormats';
 
 	/** One row as a form: a field per column, editable where the grid would be. */
@@ -69,7 +70,7 @@
 		if (value === '' && (current === null || current === undefined)) return;
 		emit('edit', col, value);
 	}
-	const rowsFor = (col: number): number => Math.min(12, Math.max(1, shownValue(col).split('\n').length));
+	const rowsFor = (col: number): number => (kinds.value[col] === 'vector' ? 2 : Math.min(12, Math.max(1, shownValue(col).split('\n').length)));
 	const panel = ref<HTMLElement | null>(null);
 	/** Width: dragged at the left edge, limited by the space the table and panel share. */
 	const area = computed(() => panel.value?.parentElement ?? null);
@@ -163,7 +164,8 @@
 					@change="commit(c, $event)"
 				/>
 				<!-- Serialized or binary content (MessagePack, PHP, Java, pickle, gzip …), readable below the stored value. -->
-				<ValueDecoder v-if="decodable(row.cells[c])" :key="`${row.key}:${c}`" :value="row.cells[c]!" :editable="canEdit(c)" @save="emit('edit', c, $event)" />
+				<VectorValue v-if="kinds[c] === 'vector' && row.cells[c]" :value="row.cells[c]!" />
+				<ValueDecoder v-else-if="decodable(row.cells[c])" :key="`${row.key}:${c}`" :value="row.cells[c]!" :editable="canEdit(c)" @save="emit('edit', c, $event)" />
 			</div>
 			<!-- Below the fields: what points at this row (TableDataPage). -->
 			<slot />

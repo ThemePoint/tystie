@@ -133,6 +133,9 @@ const backupDe: typeof backupEn = {
 		sqliteReplaces: 'Die Datenbankdatei wird als Ganzes ersetzt.',
 	},
 	install: 'Installiere es, zum Beispiel mit Homebrew, und versuche es dann erneut',
+	installNotes: {
+		mongoRepo: 'Die MongoDB Database Tools kommen aus MongoDBs eigener Paketquelle. Richte sie zuerst ein.',
+	},
 	installSettings: 'Oder trage den Pfad unter Einstellungen → Werkzeuge ein.',
 	openSettings: 'Einstellungen öffnen',
 	settings: {

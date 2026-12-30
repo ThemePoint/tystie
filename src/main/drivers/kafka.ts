@@ -31,6 +31,8 @@ import {
 import { registerCodecs } from './kafkaCodecs';
 import { CONNECT_TIMEOUT_MS, param, type Driver, type DriverSession, type Endpoint } from './types';
 import { nodeTls, tlsOf } from './tls';
+import { eventHubsNamespace, kafkaCompatibleInfo } from './kafkaCompatible';
+import { getPlatform } from '../../shared/platforms';
 
 /**
  * Apache Kafka (and what speaks its protocol: Redpanda, Confluent Cloud, Aiven, Event Hubs, MSK with
@@ -131,19 +133,24 @@ const TLS_PORTS = new Set([443, 9093, 9094, 9096, 9098]);
 
 export function kafkaConfig(connection: Connection, endpoint: Endpoint): KafkaConfig {
 	const port = endpoint.port ?? connection.port ?? 9092;
-	const first = (endpoint.host ?? connection.host ?? '127.0.0.1').trim();
+	// Event Hubs: the namespace can come from the connection string alone.
+	const fromString = connection.engine === 'eventhubs' && !(endpoint.host ?? connection.host)?.trim() ? eventHubsNamespace(endpoint.password ?? '') : null;
+	const first = (endpoint.host ?? (connection.host || fromString) ?? '127.0.0.1').trim();
 	// The host field may hold a list too; the proxy (if any) replaces the first entry only.
 	const listed = [...first.split(','), ...(param(connection, 'brokers') ?? '').split(',')].map(s => s.trim()).filter(Boolean);
 	const brokers = [...new Set(listed.map(b => brokerAddress(b, port)))];
 	const mode = (param(connection, 'tls') ?? param(connection, 'ssl') ?? '').toLowerCase();
 	const host = listed[0] ?? '';
 	const own = tlsOf(endpoint);
-	const tls = own ? own.mode !== 'disable' : mode === 'false' || mode === 'off' || mode === 'no' ? false : mode ? true : TLS_HOSTS.test(host.replace(/:\d+$/, '')) || TLS_PORTS.has(port);
+	// Confluent Cloud and Event Hubs only take TLS (a local stand-in switches it off in the SSL/TLS settings).
+	const cloud = connection.engine === 'confluent' || connection.engine === 'eventhubs';
+	const tls = own ? own.mode !== 'disable' : mode === 'false' || mode === 'off' || mode === 'no' ? false : mode ? true : cloud || TLS_HOSTS.test(host.replace(/:\d+$/, '')) || TLS_PORTS.has(port);
 	const insecure = mode === 'insecure' || flag(param(connection, 'tlsInsecure'));
 	let sasl: SASLOptions | undefined;
 	if (connection.auth === 'password') {
-		const mechanism = (param(connection, 'sasl') ?? param(connection, 'mechanism') ?? 'plain').toLowerCase();
-		const username = endpoint.user ?? connection.user ?? '';
+		const mechanism = cloud ? 'plain' : (param(connection, 'sasl') ?? param(connection, 'mechanism') ?? 'plain').toLowerCase();
+		// Event Hubs: the user is the word $ConnectionString, the password the namespace's connection string.
+		const username = connection.engine === 'eventhubs' ? '$ConnectionString' : (endpoint.user ?? connection.user ?? '');
 		const password = endpoint.password ?? '';
 		if (mechanism === 'scram-sha-256' || mechanism === 'scram-sha-512') sasl = { mechanism, username, password };
 		else if (mechanism === 'plain') sasl = { mechanism: 'plain', username, password };
@@ -415,9 +422,12 @@ class KafkaClient {
 			for (const [topic, parts] of offsets) {
 				const high = marks.high.get(topic);
 				if (!high) continue;
-				for (const [partition, committed] of parts) {
-					const end = high.get(partition);
-					if (end !== undefined) lag = (lag ?? 0) + diff(end, committed);
+				// Every partition of a topic the group reads: one without a committed offset counts in full
+				// (from the oldest message still there), as rpk and kafka-consumer-groups count it.
+				const low = marks.low.get(topic);
+				for (const [partition, end] of high) {
+					const committed = parts.get(partition) ?? low?.get(partition) ?? '0';
+					lag = (lag ?? 0) + diff(end, committed);
 				}
 			}
 			return lag;
@@ -538,7 +548,7 @@ class KafkaClient {
 				const c = parts.get(partition) ?? null;
 				const high = marks.high.get(topic)?.get(partition);
 				const low = marks.low.get(topic)?.get(partition);
-				rows.push({ topic, partition, committed: c, low: low ?? '0', high: high ?? '0', lag: c !== null && high !== undefined ? diff(high, c) : null });
+				rows.push({ topic, partition, committed: c, low: low ?? '0', high: high ?? '0', lag: high === undefined ? null : diff(high, c ?? low ?? '0') });
 			}
 		}
 		return rows.sort((a, b) => a.topic.localeCompare(b.topic) || a.partition - b.partition);
@@ -757,8 +767,9 @@ export const kafkaDriver: Driver = {
 				throw friendly(err, client.bootstrap);
 			}
 		};
+		const info = kafkaCompatibleInfo(connection, endpoint);
 		return {
-			serverVersion: `Kafka · ${first.brokers.length} ${first.brokers.length === 1 ? 'broker' : 'brokers'}${first.clusterId ? ` · ${first.clusterId}` : ''}`,
+			serverVersion: `${connection.engine === 'kafka' ? 'Kafka' : getPlatform(connection.engine).label} · ${first.brokers.length} ${first.brokers.length === 1 ? 'broker' : 'brokers'}${first.clusterId ? ` · ${first.clusterId}` : ''}`,
 			ping: async () => void (await client.metadata([])),
 			async listSchemas(): Promise<SchemaInfo[]> {
 				const o = await wrap(() => client.overview());
@@ -773,6 +784,7 @@ export const kafkaDriver: Driver = {
 				];
 			},
 			listObjects: async () => [],
+			...(info ? { platformInfo: info } : {}),
 			query: async () => noSql(),
 			tableInfo: async () => ({ columns: [], primaryKey: [] }) as never,
 			diagram: async () => ({ tables: [], relations: [] }),

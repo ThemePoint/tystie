@@ -13,6 +13,10 @@ const cliToolsEn = {
 	customPathUnusable: 'The path set for {tool} can not be used ({reason}).',
 	noVersion: 'Version unknown',
 	missing: '{tools} missing | {tools} missing',
+	installNotes: {
+		gcloudRepo: "The Google Cloud CLI comes from Google's own package repository. Add it first.",
+		azRepo: "The Azure CLI comes from Microsoft's own package repository. Add it first.",
+	},
 	and: ' and ',
 	open: 'Open tools',
 	/** Below the tunnel picker when a tool is missing. */

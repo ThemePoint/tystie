@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DdlAction } from '../shared/ddl';
+import { PLATFORM_INFO_IPC, type PlatformInfo } from '../shared/platformInfo';
 import type { PerformanceReport, PerformanceRequest } from '../shared/performance';
 import type { QueryParams } from '../shared/sqlParams';
 import type { HeldTransaction } from '../shared/transactions';
@@ -21,6 +22,9 @@ import type { TimeSeriesRequest, TimeSeriesResponse } from '../shared/timeseries
 import type { CloudQueueRequest, CloudQueueResponse } from '../shared/cloudQueue';
 import type { NatsRequest, NatsResponse } from '../shared/nats';
 import type { RedisRequest, RedisResponse } from '../shared/redisBrowser';
+import type { KvRequest, KvResponse } from '../shared/kvStore';
+import type { SearchAdminRequest, SearchAdminResponse } from '../shared/searchAdmin';
+import type { BigtableRequest, BigtableResponse } from '../shared/bigtable';
 import type { DocumentsRequest, DocumentsResponse } from '../shared/documents';
 import type { CheckResult, FileSample, ImportFile, ImportPlan, ImportProgress, ImportSummary, ParseSettings } from '../shared/dataImport';
 import type { InspectRequest, InspectResponse } from '../shared/inspect';
@@ -183,6 +187,8 @@ const api = {
 		/** Connections main still has open (a reloaded window picks them up). */
 		active: (): Promise<Record<string, ConnectResult>> => ipcRenderer.invoke(IPC.CONNECTION_ACTIVE),
 		activity: (id: string): Promise<ActivitySession[]> => ipcRenderer.invoke(IPC.CONNECTION_ACTIVITY, id),
+		/** What the product adds on the connection page (QuestDB, CrateDB, Redpanda, …; read-only). */
+		platformInfo: (id: string): Promise<PlatformInfo> => ipcRenderer.invoke(PLATFORM_INFO_IPC, id),
 		/** The performance tab: statement statistics, indexes, tables, locks (read-only). */
 		performance: (id: string, request: PerformanceRequest): Promise<PerformanceReport> => ipcRenderer.invoke(IPC.CONNECTION_PERFORMANCE, id, request),
 		terminate: (id: string, sessionId: string, cancel: boolean): Promise<void> => ipcRenderer.invoke(IPC.CONNECTION_TERMINATE, id, sessionId, cancel),
@@ -201,6 +207,11 @@ const api = {
 		cloudQueue: (id: string, request: CloudQueueRequest): Promise<CloudQueueResponse> => ipcRenderer.invoke(IPC.CONNECTION_CLOUD_QUEUE, id, request),
 		/** NATS: core tools, JetStream streams, key/value buckets and object stores (see shared/nats). */
 		nats: (id: string, request: NatsRequest): Promise<NatsResponse> => ipcRenderer.invoke(IPC.CONNECTION_NATS, id, request),
+		/** Memcached, etcd, Consul: the key/value browser, overview and statistics (see shared/kvStore). */
+		kv: (id: string, request: KvRequest): Promise<KvResponse> => ipcRenderer.invoke(IPC.CONNECTION_KV, id, request),
+		/** Meilisearch, Typesense, Solr, CouchDB: overview and index settings (see shared/searchAdmin). */
+		searchAdmin: (id: string, request: SearchAdminRequest): Promise<SearchAdminResponse> => ipcRenderer.invoke(IPC.CONNECTION_SEARCH_ADMIN, id, request),
+		bigtable: (id: string, request: BigtableRequest): Promise<BigtableResponse> => ipcRenderer.invoke(IPC.CONNECTION_BIGTABLE, id, request),
 		/** InfluxDB and Prometheus: ranged queries, writes, status and completion data (see shared/timeseries). */
 		timeseries: (id: string, request: TimeSeriesRequest): Promise<TimeSeriesResponse> => ipcRenderer.invoke(IPC.CONNECTION_TIMESERIES, id, request),
 		/** Where a dropped file is on disk (for uploads); empty for files that are not on disk. */

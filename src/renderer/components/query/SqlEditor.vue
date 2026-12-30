@@ -9,12 +9,16 @@
 	import { sql, type SQLNamespace } from '@codemirror/lang-sql';
 	import { editorDialect, formatLanguage } from './dialects';
 	import { mongoLanguage, redisLanguage } from './mongoEditor';
+	import { MEMCACHED_COMMANDS } from '../../../shared/kvStore';
 	import { searchLanguage } from './searchEditor';
 	import { cypherLanguage } from './cypherEditor';
 	import { promqlLanguage } from './promqlEditor';
+	import { logqlLanguage } from './logqlEditor';
 	import { javascript } from '@codemirror/lang-javascript';
 	import type { TsLanguage } from '../../../shared/timeseries';
 	import { formatSearchSource } from '../../../shared/searchRequests';
+	import { VECTOR_BODY_KEYS, VECTOR_ENDPOINTS, isVectorEngine } from '../../../shared/vectorRequests';
+	import { REST_BODY_KEYS, REST_ENDPOINTS, isRestEngine } from '../../../shared/restRequests';
 	import type { PlatformId } from '../../../shared/platforms';
 	import type { SchemaInfo } from '../../../shared/ipc';
 	import type { RunScope } from './useStatementRunner';
@@ -22,6 +26,7 @@
 	import { paramHighlight } from './paramHighlight';
 	import { statementHighlight } from './statementHighlight';
 	import { columnCompletion } from './columnCompletion';
+	import { pgvectorCompletion } from './pgvectorCompletion';
 	import { editorLint, editorLintEnabled } from './editorLint';
 	import { queryBookCompletion } from './queryBookCompletion';
 	import { useQueryBook } from '../../composables/useQueryBook';
@@ -73,24 +78,34 @@
 	const language = (): Extension =>
 		dialectOf(props.engine) === 'prometheus'
 			? promqlLanguage(() => props.connectionId)
-			: dialectOf(props.engine) === 'influxdb'
-				? influxLanguage()
-				: dialectOf(props.engine) === 'cypher'
-					? [cypherLanguage(cypherNames), paramHighlight(props.engine)]
-					: dialectOf(props.engine) === 'opensearch'
-						? searchLanguage(() => [...new Set(props.schemas.flatMap(s => s.tables.map(t => t.name)))])
-						: isSqlPlatform(props.engine)
-							? sqlLanguage()
-							: dialectOf(props.engine) === 'redis'
-								? redisLanguage()
-								: mongoLanguage(
-										() => [...new Set(props.schemas.flatMap(s => s.tables.map(t => t.name)))],
-										collection => [...new Set(Object.values(props.columns ?? {}).flatMap(tables => tables[collection] ?? []))],
-									);
+			: dialectOf(props.engine) === 'loki'
+				? logqlLanguage(() => props.connectionId)
+				: dialectOf(props.engine) === 'influxdb'
+					? influxLanguage()
+					: dialectOf(props.engine) === 'cypher'
+						? [cypherLanguage(cypherNames), paramHighlight(props.engine)]
+						: isVectorEngine(props.engine)
+							? searchLanguage(() => [...new Set(props.schemas.flatMap(s => s.tables.map(t => t.name)))], { paths: VECTOR_ENDPOINTS[props.engine], keys: VECTOR_BODY_KEYS[props.engine] })
+							: isRestEngine(props.engine)
+								? searchLanguage(() => [...new Set(props.schemas.flatMap(s => s.tables.map(t => t.name)))], { paths: REST_ENDPOINTS[props.engine], keys: REST_BODY_KEYS[props.engine] })
+								: dialectOf(props.engine) === 'opensearch'
+									? searchLanguage(() => [...new Set(props.schemas.flatMap(s => s.tables.map(t => t.name)))])
+									: isSqlPlatform(props.engine)
+										? sqlLanguage()
+										: dialectOf(props.engine) === 'redis'
+											? redisLanguage()
+											: dialectOf(props.engine) === 'kvstore'
+												? redisLanguage(MEMCACHED_COMMANDS)
+												: mongoLanguage(
+														() => [...new Set(props.schemas.flatMap(s => s.tables.map(t => t.name)))],
+														collection => [...new Set(Object.values(props.columns ?? {}).flatMap(tables => tables[collection] ?? []))],
+													);
 	const sqlLanguage = (): Extension => {
 		const support = sql({ dialect: editorDialect(props.engine), schema: namespace(), defaultSchema: defaultSchema(), upperCaseKeywords: true });
 		// Plain column names (`select na|`) from the tables the statement names; `alias.` is done by lang-sql.
-		return [support, support.language.data.of({ autocomplete: columnCompletion(props.engine, () => props.columns ?? {}, defaultSchema) }), paramHighlight(props.engine)];
+		// Postgres: pgvector's distance operators and functions as well.
+		const pgvector = dialectOf(props.engine) === 'postgres' ? [support.language.data.of({ autocomplete: pgvectorCompletion })] : [];
+		return [support, support.language.data.of({ autocomplete: columnCompletion(props.engine, () => props.columns ?? {}, defaultSchema) }), ...pgvector, paramHighlight(props.engine)];
 	};
 
 	const host = ref<HTMLElement | null>(null);
@@ -127,10 +142,13 @@
 		const from = range.empty ? 0 : range.from;
 		const to = range.empty ? target.state.doc.length : range.to;
 		const source = target.state.sliceDoc(from, to);
-		if (!source.trim() || !isSqlPlatform(props.engine)) return true;
+		if (!source.trim() || (!isSqlPlatform(props.engine) && !isVectorEngine(props.engine))) return true;
 		try {
 			// OpenSearch: the requests' JSON bodies pretty-printed, SQL as it is.
-			const formatted = dialectOf(props.engine) === 'opensearch' ? formatSearchSource(source) : format(source, { language: formatLanguage(props.engine), keywordCase: 'upper', tabWidth: 2, linesBetweenQueries: 1 });
+			const formatted =
+				dialectOf(props.engine) === 'opensearch' || isVectorEngine(props.engine) || isRestEngine(props.engine)
+					? formatSearchSource(source)
+					: format(source, { language: formatLanguage(props.engine), keywordCase: 'upper', tabWidth: 2, linesBetweenQueries: 1 });
 			target.dispatch({ changes: { from, to, insert: formatted }, selection: range.empty ? undefined : { anchor: from, head: from + formatted.length } });
 		} catch {
 			// SQL the formatter does not understand stays as written.

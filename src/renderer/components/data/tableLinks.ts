@@ -8,8 +8,14 @@ import { useExplorer } from '../../composables/useExplorer';
 const CQL_BARE = /^(int|bigint|smallint|tinyint|varint|float|double|decimal|counter|boolean|uuid|timeuuid)$/i;
 /** Document databases: numbers and booleans are JSON values there, compared without quotes. */
 const DOC_BARE = /^(number|boolean)$/;
+/** Vector databases' number and boolean fields (Qdrant, Weaviate, Milvus, Chroma), compared without quotes. */
+const VECTOR_BARE = /^(number|int|integer|int8|int16|int32|int64|float|double|boolean|bool)$/i;
 const typedLiteral = (engine: PlatformId, value: string, type: string | undefined): string =>
-	(dialectOf(engine) === 'cassandra' && type && CQL_BARE.test(type)) || (['dynamodb', 'couchbase', 'cosmos', 'firestore'].includes(dialectOf(engine)) && type && DOC_BARE.test(type)) ? value : literal(engine, value);
+	(dialectOf(engine) === 'cassandra' && type && CQL_BARE.test(type)) ||
+	(['dynamodb', 'couchbase', 'cosmos', 'firestore'].includes(dialectOf(engine)) && type && DOC_BARE.test(type)) ||
+	(dialectOf(engine) === 'vector' && type && VECTOR_BARE.test(type))
+		? value
+		: literal(engine, value);
 
 /** WHERE filters waiting for a table page to pick them up (it may not be mounted yet). */
 export const pendingFilters = reactive(new Map<string, string>());

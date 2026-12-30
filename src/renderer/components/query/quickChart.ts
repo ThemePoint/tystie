@@ -31,7 +31,7 @@ export type QuickChartKind = (typeof QUICK_CHARTS)[number];
 export const POINTS_MAX: Record<QuickChartKind, number> = { line: 2000, area: 2000, bar: 100, stackedBar: 300 };
 
 /** How a console shows its result: the grid, the chart, and for graph results (Neo4j) the graph and JSON. */
-export type ResultView = 'table' | 'chart' | 'graph' | 'json';
+export type ResultView = 'table' | 'chart' | 'graph' | 'json' | 'logs';
 
 export interface QuickChartState {
 	view: ResultView;
@@ -102,6 +102,18 @@ export const chartView = (docId: string): ResultView => states.get(docId)?.view 
 
 export function setChartView(docId: string, view: ResultView, result: Pick<QueryResult, 'columns' | 'rows'>): void {
 	chartStateFor(docId, result).view = view;
+	if (view === 'table') tablePicked.add(docId);
+	else tablePicked.delete(docId);
+}
+
+/** Consoles whose table was picked by hand (log results open in the log view otherwise). */
+const tablePicked = reactive(new Set<string>());
+
+/** How a result is shown: Loki's log lines in the log view unless the table or chart was picked. */
+export function viewOf(docId: string, result: Pick<QueryResult, 'logs'>): ResultView {
+	const view = chartView(docId);
+	if (result.logs) return view === 'chart' || (view === 'table' && tablePicked.has(docId)) ? view : 'logs';
+	return view === 'logs' ? 'table' : view;
 }
 
 export function updateChart(docId: string, change: (state: QuickChartState) => void): void {

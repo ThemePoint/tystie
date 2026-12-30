@@ -11,6 +11,7 @@
 	import { showToast } from '../../composables/useToast';
 	import { compact, isTrue, kindOf, splitTime, type CellKind, type ColumnMeta } from './cellKinds';
 	import { editorFor, toggled, type Editor } from './cellEditors';
+	import { parseVector, vectorDims, vectorHead } from '../../../shared/vectors';
 	import UiSelect from '../ui/UiSelect.vue';
 	import UiDateTimeInput from '../ui/UiDateTimeInput.vue';
 	import UiNumberInput from '../ui/UiNumberInput.vue';
@@ -71,7 +72,12 @@
 		),
 	);
 	const rightAligned = (c: number): boolean => kinds.value[c] === 'number';
-	const monospaced = (c: number): boolean => ['number', 'id', 'time'].includes(kinds.value[c]);
+	const monospaced = (c: number): boolean => ['number', 'id', 'time', 'vector'].includes(kinds.value[c]);
+	/** A vector cell in short: its dimensions and first values (the record panel shows all of them). */
+	function vectorCell(cell: string): { dims: number; head: string } | null {
+		const v = parseVector(cell);
+		return v ? { dims: vectorDims(v), head: vectorHead(v) } : null;
+	}
 
 	// ---- sorting: by the parent (SQL) or here (rows already loaded) ----
 	const localSort = ref<GridSort | null>(null);
@@ -617,6 +623,15 @@
 						<button v-else-if="kinds[c] === 'json'" type="button" class="max-w-full truncate rounded px-1 font-mono text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" @click.stop="emit('openRecord', order[r])">{{
 							cell
 						}}</button>
+						<button
+							v-else-if="kinds[c] === 'vector' && vectorCell(cell)"
+							type="button"
+							class="max-w-full truncate rounded px-1 font-mono text-xs text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+							:title="t('vector.value.dims', { n: vectorCell(cell)!.dims })"
+							@click.stop="emit('openRecord', order[r])"
+						>
+							<span class="mr-1.5 rounded bg-zinc-100 px-1 text-[10px] text-zinc-500 tabular-nums">{{ vectorCell(cell)!.dims }}d</span>{{ vectorCell(cell)!.head }}
+						</button>
 						<span v-else-if="linkable(r, c)" class="decoration-zinc-300 decoration-dotted underline-offset-[3px] group-hover/cell:underline">{{ cell }}</span>
 						<template v-else>{{ cell }}</template>
 						<button

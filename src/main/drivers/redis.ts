@@ -309,15 +309,25 @@ const MAX_DEPTH = 4;
 /** More sub-groups than this under one group are ids (`user:1:*`, `user:2:*`, …), not groups: none are shown. */
 const MAX_CHILDREN = 50;
 
+/** Counts the key's prefixes up to MAX_DEPTH levels (`user`, `user:42` of `user:42:name`) into `prefixes`. Memcached, etcd and Consul group their keys the same way. */
+export function countKeyPrefixes(prefixes: Map<string, number>, key: string, separator: string = SEPARATOR): void {
+	let cut = key.indexOf(separator);
+	for (let depth = 0; cut > 0 && depth < MAX_DEPTH; depth++) {
+		const prefix = key.slice(0, cut);
+		prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
+		cut = key.indexOf(separator, cut + 1);
+	}
+}
+
 /**
  * Which prefixes become key groups: every first level; below it those with at least two keys, unless
  * a group has so many of them that they are ids rather than groups.
  */
-export function subGroups(prefixes: Map<string, number>): string[] {
+export function subGroups(prefixes: Map<string, number>, separator: string = SEPARATOR): string[] {
 	const children = new Map<string, string[]>();
 	const top: string[] = [];
 	for (const prefix of prefixes.keys()) {
-		const cut = prefix.lastIndexOf(SEPARATOR);
+		const cut = prefix.lastIndexOf(separator);
 		if (cut < 0) top.push(prefix);
 		else if ((prefixes.get(prefix) ?? 0) >= 2) (children.get(prefix.slice(0, cut)) ?? children.set(prefix.slice(0, cut), []).get(prefix.slice(0, cut))!).push(prefix);
 	}
@@ -565,14 +575,7 @@ export const redisDriver: Driver = {
 						let seen = 0;
 						do {
 							const [next, batch] = await c.scan(cursor, 'COUNT', 1000);
-							for (const key of batch) {
-								let cut = key.indexOf(SEPARATOR);
-								for (let depth = 0; cut > 0 && depth < MAX_DEPTH; depth++) {
-									const prefix = key.slice(0, cut);
-									prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
-									cut = key.indexOf(SEPARATOR, cut + 1);
-								}
-							}
+							for (const key of batch) countKeyPrefixes(prefixes, key);
 							seen += batch.length;
 							cursor = next;
 						} while (cursor !== '0' && seen < GROUP_SAMPLE);

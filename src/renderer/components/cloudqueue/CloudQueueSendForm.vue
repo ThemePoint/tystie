@@ -24,9 +24,23 @@
 	const contentDedup = computed(() => props.entity.facts.find(f => f.key === 'contentDedup')?.value === 'on');
 	const sessions = computed(() => props.entity.flags.includes('sessions'));
 
-	const draft = reactive({ body: '', attributes: [] as { key: string; value: string }[], groupId: '', dedupId: '', delay: '', orderingKey: '', contentType: '', subject: '', correlationId: '', sessionId: '', messageId: '' });
+	const draft = reactive({
+		body: '',
+		attributes: [] as { key: string; value: string }[],
+		groupId: '',
+		dedupId: '',
+		delay: '',
+		orderingKey: '',
+		contentType: '',
+		subject: '',
+		correlationId: '',
+		sessionId: '',
+		messageId: '',
+		partitionKey: '',
+		explicitHashKey: '',
+	});
 	function reset(): void {
-		Object.assign(draft, { body: '', attributes: [], groupId: '', dedupId: '', delay: '', orderingKey: '', contentType: '', subject: '', correlationId: '', sessionId: '', messageId: '' });
+		Object.assign(draft, { body: '', attributes: [], groupId: '', dedupId: '', delay: '', orderingKey: '', contentType: '', subject: '', correlationId: '', sessionId: '', messageId: '', partitionKey: '', explicitHashKey: '' });
 	}
 	watch(() => props.table, reset);
 	watch(
@@ -34,7 +48,10 @@
 		p => {
 			if (!p) return;
 			draft.body = p.body;
-			draft.attributes = Object.entries(p.attributes).map(([key, value]) => ({ key, value }));
+			// Kinesis: the record's partition key is no attribute, it goes back into its own field.
+			const { partitionKey, ...rest } = p.attributes;
+			if (props.service === 'kinesis') draft.partitionKey = partitionKey ?? '';
+			draft.attributes = Object.entries(props.service === 'kinesis' ? rest : p.attributes).map(([key, value]) => ({ key, value }));
 		},
 		{ immediate: true },
 	);
@@ -43,6 +60,7 @@
 	const delayValid = computed(() => draft.delay === '' || (/^\d+$/.test(draft.delay) && Number(draft.delay) <= 900));
 	const problem = computed<string | null>(() => {
 		if (bytes.value > CQ_SEND_MAX_BYTES) return t('cloudQueue.send.tooLarge');
+		if (props.service === 'kinesis' && !draft.partitionKey.trim()) return t('cloudQueue.send.needPartitionKey');
 		if (draft.attributes.some(a => !a.key.trim() && a.value)) return t('cloudQueue.send.attributeKey');
 		if (fifo.value && !draft.groupId.trim()) return t('cloudQueue.send.needGroup');
 		if (fifo.value && !contentDedup.value && !draft.dedupId.trim()) return t('cloudQueue.send.needDedup');
@@ -67,14 +85,16 @@
 		const extra: Partial<CqOutgoing> =
 			props.service === 'sqs'
 				? { groupId: fifo.value ? text(draft.groupId) : undefined, dedupId: fifo.value ? text(draft.dedupId) : undefined, delaySeconds: !fifo.value && draft.delay ? Number(draft.delay) : undefined }
-				: props.service === 'pubsub'
-					? { orderingKey: text(draft.orderingKey) }
-					: { contentType: text(draft.contentType), subject: text(draft.subject), correlationId: text(draft.correlationId), sessionId: text(draft.sessionId), messageId: text(draft.messageId) };
+				: props.service === 'kinesis'
+					? { partitionKey: text(draft.partitionKey), explicitHashKey: text(draft.explicitHashKey) }
+					: props.service === 'pubsub'
+						? { orderingKey: text(draft.orderingKey) }
+						: { contentType: text(draft.contentType), subject: text(draft.subject), correlationId: text(draft.correlationId), sessionId: text(draft.sessionId), messageId: text(draft.messageId) };
 		for (const [k, v] of Object.entries(extra)) if (v !== undefined) (message as unknown as Record<string, unknown>)[k] = v;
 		sending.value = true;
 		try {
 			const result = await window.api.connections.cloudQueue(props.connection.id, { op: 'send', table: props.table, message });
-			showToast(result.op === 'send' && result.id ? t('cloudQueue.send.doneId', { id: result.id }) : t('cloudQueue.send.done'), 'success', 3000);
+			showToast(result.op === 'send' && result.id ? t(props.service === 'kinesis' ? 'cloudQueue.send.doneRecord' : 'cloudQueue.send.doneId', { id: result.id }) : t('cloudQueue.send.done'), 'success', 3000);
 			emit('sent');
 		} catch (err) {
 			showToast(cleanError(err), 'error', 6000);
@@ -87,11 +107,11 @@
 <template>
 	<form class="flex flex-col gap-3" @submit.prevent="send">
 		<label class="block">
-			<span class="field-label">{{ t('cloudQueue.send.body') }}</span>
+			<span class="field-label">{{ t(service === 'kinesis' ? 'cloudQueue.send.data' : 'cloudQueue.send.body') }}</span>
 			<textarea v-model="draft.body" class="field-input h-28! resize-y py-1.5 font-mono text-xs" spellcheck="false" :placeholder="t('cloudQueue.send.bodyPlaceholder')" @keydown.meta.enter.prevent="send" />
 		</label>
 
-		<div>
+		<div v-if="service !== 'kinesis'">
 			<div class="mb-1 flex items-center">
 				<span class="field-label mr-auto mb-0!">{{ t(service === 'servicebus' ? 'cloudQueue.send.properties' : 'cloudQueue.send.attributes') }}</span>
 				<button type="button" class="quiet-button" @click="draft.attributes.push({ key: '', value: '' })"><Plus class="size-3.5" />{{ t('cloudQueue.send.addAttribute') }}</button>
@@ -120,6 +140,19 @@
 				<input v-model="draft.delay" class="field-input h-8 font-mono text-xs" inputmode="numeric" :placeholder="t('cloudQueue.send.delayPlaceholder')" />
 			</label>
 		</div>
+		<div v-else-if="service === 'kinesis'" class="flex flex-col gap-2">
+			<div class="grid grid-cols-2 gap-2">
+				<label class="block">
+					<span class="field-label">{{ t('cloudQueue.send.partitionKey') }}</span>
+					<input v-model="draft.partitionKey" class="field-input h-8 font-mono text-xs" spellcheck="false" />
+				</label>
+				<label class="block">
+					<span class="field-label">{{ t('cloudQueue.send.explicitHashKey') }}</span>
+					<input v-model="draft.explicitHashKey" class="field-input h-8 font-mono text-xs" spellcheck="false" inputmode="numeric" :placeholder="t('cloudQueue.send.optional')" />
+				</label>
+			</div>
+			<span class="block text-xs text-zinc-500">{{ t('cloudQueue.send.partitionHint') }}</span>
+		</div>
 		<label v-else-if="service === 'pubsub'" class="block">
 			<span class="field-label">{{ t('cloudQueue.send.orderingKey') }}</span>
 			<input v-model="draft.orderingKey" class="field-input h-8 font-mono text-xs" spellcheck="false" :placeholder="t('cloudQueue.send.optional')" />
@@ -134,7 +167,7 @@
 
 		<div class="flex items-center gap-3">
 			<button type="submit" class="btn-primary h-8! px-3! text-xs whitespace-nowrap" :disabled="!!problem || sending">
-				<Loader2 v-if="sending" class="size-3.5 animate-spin" /><Send v-else class="size-3.5" />{{ t(entity.kind === 'topic' ? 'cloudQueue.send.publish' : 'cloudQueue.send.button') }}
+				<Loader2 v-if="sending" class="size-3.5 animate-spin" /><Send v-else class="size-3.5" />{{ t(entity.kind === 'topic' ? 'cloudQueue.send.publish' : entity.kind === 'stream' ? 'cloudQueue.send.put' : 'cloudQueue.send.button') }}
 			</button>
 			<span class="min-w-0 truncate text-xs" :class="problem ? 'text-amber-700' : 'text-zinc-400'">{{ problem ?? t('cloudQueue.send.bytes', { n: bytes }) }}</span>
 		</div>

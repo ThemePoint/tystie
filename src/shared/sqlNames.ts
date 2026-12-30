@@ -11,7 +11,7 @@ export function quoteIdent(engine: PlatformId, name: string): string {
 	// Cosmos DB SQL: a property of the data view's alias (`c["total"]`).
 	if (dialect === 'cosmos') return cosmosProperty(name);
 	// OpenSearch SQL reads double quotes as part of the name; both SQL engines take backticks.
-	if (dialect === 'opensearch' || dialect === 'databricks') return `\`${name.replace(/`/g, '``')}\``;
+	if (dialect === 'opensearch' || dialect === 'databricks' || dialect === 'rest') return `\`${name.replace(/`/g, '``')}\``;
 	if (dialect === 'mysql' || dialect === 'bigquery' || dialect === 'clickhouse') return `\`${name.replace(/`/g, dialect === 'mysql' ? '``' : '\\`')}\``;
 	if (dialectOf(engine) === 'sqlserver') return `[${name.replace(/]/g, ']]')}]`;
 	return `"${name.replace(/"/g, '""')}"`;
@@ -20,7 +20,7 @@ export function quoteIdent(engine: PlatformId, name: string): string {
 /** `schema.table`, or just the table where schemas do not exist (SQLite). */
 export function qualifiedName(engine: PlatformId, schema: string, table: string): string {
 	// SQLite has no schemas; DynamoDB's schema is the region, OpenSearch's the cluster, not part of a table's name.
-	if (dialectOf(engine) === 'sqlite' || dialectOf(engine) === 'dynamodb' || dialectOf(engine) === 'opensearch') return quoteIdent(engine, table);
+	if (dialectOf(engine) === 'sqlite' || dialectOf(engine) === 'dynamodb' || dialectOf(engine) === 'opensearch' || dialectOf(engine) === 'rest') return quoteIdent(engine, table);
 	// Cosmos DB: the container, with the alias the data view's filter uses.
 	if (dialectOf(engine) === 'cosmos') return `${cosmosContainer(table)} ${COSMOS_ALIAS}`;
 	// Couchbase: the schema is `bucket.scope` (scope names have no dots, bucket names may).
@@ -28,8 +28,13 @@ export function qualifiedName(engine: PlatformId, schema: string, table: string)
 		const dot = schema.lastIndexOf('.');
 		return `${quoteIdent(engine, schema.slice(0, dot))}.${quoteIdent(engine, schema.slice(dot + 1))}.${quoteIdent(engine, table)}`;
 	}
-	// Databricks: the schema is `catalog.schema` (Unity Catalog names have no dots).
-	if (dialectOf(engine) === 'databricks' && schema.includes('.')) {
+	// Spanner: the schema is `instance.database` (plus `.schema` for a named one); only the named schema is part of the name.
+	if (engine === 'spanner') {
+		const named = schema.split('.').slice(2).join('.');
+		return named ? `${quoteIdent(engine, named)}.${quoteIdent(engine, table)}` : quoteIdent(engine, table);
+	}
+	// Databricks, Trino, Presto and Athena: the schema is `catalog.schema` (catalog names have no dots).
+	if ((dialectOf(engine) === 'databricks' || dialectOf(engine) === 'trino') && schema.includes('.')) {
 		const dot = schema.indexOf('.');
 		return `${quoteIdent(engine, schema.slice(0, dot))}.${quoteIdent(engine, schema.slice(dot + 1))}.${quoteIdent(engine, table)}`;
 	}
@@ -84,6 +89,8 @@ export function selectAll(engine: PlatformId, schema: string, table: string, lim
 		if (skip === 0) return `select top ${limit} * from ${name}${where}${orderBy}`;
 		return `select * from ${name}${where}${orderBy || ' order by (select null)'} offset ${skip} rows fetch next ${limit} rows only`;
 	}
+	// Trino, Presto and Athena: OFFSET comes before LIMIT.
+	if (dialectOf(engine) === 'trino') return `select * from ${name}${where}${orderBy}${skip ? ` offset ${skip}` : ''} limit ${limit}`;
 	// Oracle (12c+) knows only the standard OFFSET / FETCH.
 	if (dialectOf(engine) === 'oracle') return `select * from ${name}${where}${orderBy}${skip ? ` offset ${skip} rows` : ''} fetch next ${limit} rows only`;
 	return `select * from ${name}${where}${orderBy} limit ${limit}${skip ? ` offset ${skip}` : ''}`;

@@ -2,9 +2,10 @@
 	import { computed } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { Copy } from 'lucide-vue-next';
-	import { CLI_INSTALL_HINTS, type CliTool } from '../../../shared/cliTools';
+	import { CLI_INSTALL_HINTS, cliInstallNote, type CliTool } from '../../../shared/cliTools';
 	import { copyToClipboard } from '../../composables/useClipboard';
 	import { useCliTools } from '../../composables/useCliTools';
+	import { platform } from '../../platform';
 
 	/**
 	 * Quiet note that tools are missing: what to run to install them, and the way to Settings → Tools.
@@ -14,6 +15,10 @@
 	const { t } = useI18n();
 	const { openToolSettings } = useCliTools();
 	const names = computed(() => props.tools.join(t('cliTools.and')));
+	/** The first install command of this system per tool. */
+	const command = (tool: CliTool): string => CLI_INSTALL_HINTS[platform][tool][0];
+	/** Linux: gcloud and az need their vendor's package repository before the command works. */
+	const notes = computed(() => [...new Set(props.tools.map(tool => cliInstallNote(tool, platform)))].filter(n => !!n).map(n => t(`cliTools.installNotes.${n}`)));
 </script>
 
 <template>
@@ -31,11 +36,12 @@
 				type="button"
 				class="group/cmd inline-flex h-6 items-center gap-1.5 rounded-md bg-zinc-100 px-2 font-mono text-[11px] text-zinc-700 hover:bg-zinc-200"
 				:title="t('backup.settings.copy')"
-				@click="copyToClipboard(CLI_INSTALL_HINTS[tool][0])"
+				@click="copyToClipboard(command(tool))"
 			>
-				{{ CLI_INSTALL_HINTS[tool][0] }}<Copy class="size-3 text-zinc-400 group-hover/cmd:text-zinc-700" />
+				{{ command(tool) }}<Copy class="size-3 text-zinc-400 group-hover/cmd:text-zinc-700" />
 			</button>
 			<button type="button" class="ml-1 font-medium text-zinc-700 underline underline-offset-2 hover:text-zinc-900" @click="openToolSettings">{{ t('cliTools.open') }}</button>
 		</p>
+		<p v-for="note in notes" :key="note" class="text-[11px] text-zinc-400" :class="!bare && 'pl-3.5'">{{ note }}</p>
 	</div>
 </template>

@@ -16,6 +16,9 @@
 	import UiCodeView from '../ui/UiCodeView.vue';
 	import NotConnected from './NotConnected.vue';
 	import { LONG_MS, isIdle, isLongRunning } from './attention';
+	import PlatformInfoSections from './PlatformInfoSections.vue';
+	import { hasPlatformInfo } from '../../../shared/platformInfo';
+	import { platformInfoOf } from '../../composables/usePlatformInfo';
 
 	/**
 	 * Sessions on the server: who waits for whom (as a tree, root blocker on top), what runs long, what is
@@ -32,6 +35,8 @@
 	const sessions = computed(() => insights.value.sessions ?? []);
 	/** SQL Server can only end a whole session. */
 	const canCancel = computed(() => dialectOf(props.connection.engine) !== 'sqlserver');
+	/** StarRocks' and Doris' loads, RisingWave's streaming jobs: above the sessions. */
+	const infoHere = computed(() => hasPlatformInfo(props.connection.engine) && (platformInfoOf(props.connection.id).info?.sections ?? []).some(s => s.place === 'activity'));
 
 	const actionError = ref<string>('');
 	const search = ref<string>('');
@@ -146,6 +151,11 @@
 		async jump => {
 			if (!jump || jump.connectionId !== props.connection.id || jump.section !== 'activity') return;
 			insightsJump.value = null;
+			if (jump.anchor) {
+				await nextTick();
+				list.value?.querySelector(`[data-info-section="${CSS.escape(jump.anchor)}"]`)?.scrollIntoView({ block: 'start' });
+				return;
+			}
 			highlight.value = new Set(jump.sessions);
 			search.value = '';
 			onlyOwn.value = false;
@@ -217,6 +227,9 @@
 			<p v-if="insights.sessionsError || actionError" class="shrink-0 border-b border-zinc-200 bg-danger-soft px-4 py-2 text-xs text-danger" data-selectable>{{ actionError || insights.sessionsError }}</p>
 
 			<div ref="list" class="min-h-0 flex-1 overflow-auto text-xs">
+				<div v-if="hasPlatformInfo(connection.engine)" class="flex flex-col gap-6 px-4" :class="{ 'border-b border-zinc-200 py-4': infoHere }">
+					<PlatformInfoSections :connection-id="connection.id" place="activity" />
+				</div>
 				<template v-if="chains.length">
 					<h3 class="flex h-8 items-center border-b border-zinc-200 px-4 font-medium text-zinc-500">{{ t('connPage.sessions.chains') }}</h3>
 					<div
@@ -271,7 +284,7 @@
 					@click="select(s.id)"
 				>
 					<span class="size-1.5 rounded-full" :class="marker(s)" />
-					<span class="font-mono text-zinc-800 tabular-nums" data-selectable>{{ s.id }}</span>
+					<span class="truncate font-mono text-zinc-800 tabular-nums" :title="s.id" data-selectable>{{ s.id }}</span>
 					<span class="truncate text-zinc-700" :title="s.user">{{ s.user || '–' }}</span>
 					<span class="flex min-w-0 items-center gap-1.5 text-zinc-500">
 						<button v-if="consoleOf.has(s.id)" type="button" class="own own-link" :title="t('connPage.sessions.ownConsole', { name: consoleOf.get(s.id)?.name })" @click.stop="openOwn(s)">{{ consoleOf.get(s.id)?.name }}</button>

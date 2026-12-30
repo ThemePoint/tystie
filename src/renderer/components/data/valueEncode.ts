@@ -6,7 +6,7 @@ import type { ConcreteFormat } from './valueFormats';
  * written again; Java and pickle objects and raw Protobuf cannot (they would lose classes,
  * references and field types), so those stay read-only.
  */
-export const WRITABLE: readonly ConcreteFormat[] = ['text', 'json', 'hex', 'binary', 'php', 'msgpack', 'gzip', 'deflate', 'deflateRaw', 'brotli'];
+export const WRITABLE: readonly ConcreteFormat[] = ['text', 'json', 'hex', 'binary', 'php', 'msgpack', 'gzip', 'deflate', 'deflateRaw', 'brotli', 'int64', 'float64'];
 export const writable = (formats: ConcreteFormat[]): boolean => formats.length > 0 && formats.every(f => WRITABLE.includes(f));
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -43,6 +43,22 @@ async function encodeBytes(text: string, formats: ConcreteFormat[]): Promise<Uin
 			return new TextEncoder().encode(writePhp(JSON.parse(text)));
 		case 'msgpack':
 			return writeMsgpack(JSON.parse(text));
+		case 'int64':
+		case 'float64': {
+			const out = new Uint8Array(8);
+			const view = new DataView(out.buffer);
+			const t = text.trim();
+			if (format === 'int64') {
+				if (!/^-?\d+$/.test(t)) throw new Error('Not a whole number');
+				const n = BigInt(t);
+				if (n < -(2n ** 63n) || n >= 2n ** 63n) throw new Error('Out of the 64-bit range');
+				view.setBigInt64(0, n);
+			} else {
+				if (!t || !Number.isFinite(Number(t))) throw new Error('Not a number');
+				view.setFloat64(0, Number(t));
+			}
+			return out;
+		}
 		case 'brotli':
 			return window.api.app.brotli('compress', await encodeBytes(text, inner));
 		case 'gzip':

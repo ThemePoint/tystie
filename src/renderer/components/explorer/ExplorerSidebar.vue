@@ -5,7 +5,7 @@
 	import { useI18n } from 'vue-i18n';
 	import { ChevronDown, ChevronRight, Filter, Plus, Search, Star, X } from 'lucide-vue-next';
 	import EngineBadge from '../ui/EngineBadge.vue';
-	import { getPlatform } from '../../../shared/platforms';
+	import { getPlatform, PLATFORM_GROUPS, type PlatformGroup, type PlatformId } from '../../../shared/platforms';
 	import { useContextMenu } from '../../composables/useContextMenu';
 	import { environmentName, environmentShort, environments } from '../../composables/useEnvironments';
 	import type { CategoryColor } from '../../../shared/ipc';
@@ -126,6 +126,8 @@
 
 	const searchInput = ref<HTMLInputElement | null>(null);
 	const tree = ref<HTMLElement | null>(null);
+	/** A function ref: the tree sits inside the sections' v-for, where a plain `ref="tree"` would collect an array. */
+	const setTree = (el: unknown): void => void (tree.value = el instanceof HTMLElement ? el : null);
 	/** Tab into the tree: on to the selected row, or the first. */
 	function enterTree(event: FocusEvent): void {
 		if (event.target !== tree.value) return;
@@ -189,12 +191,27 @@
 
 	// Platform and "connected only": from the filter button next to +, shown as tags while on.
 	const usedEngines = computed(() => [...new Set(connections.value.map(c => c.engine))].sort((a, b) => getPlatform(a).label.localeCompare(getPlatform(b).label)));
+	const engineItem = (engine: PlatformId) => ({ id: `engine:${engine}`, label: getPlatform(engine).label, icon: () => h(EngineBadge, { engine }), checked: activeEngine.value === engine });
+	/** Up to 8 platforms in one list, more in a submenu per kind (relational, key-value, …) like the connection dialog. */
+	function platformItems() {
+		if (usedEngines.value.length <= 8) return usedEngines.value.map(engineItem);
+		return (Object.entries(PLATFORM_GROUPS) as [PlatformGroup, readonly PlatformId[]][])
+			.map(([group, ids]) => ({ group, engines: usedEngines.value.filter(e => ids.includes(e)) }))
+			.filter(g => g.engines.length)
+			.map(g => ({
+				id: `group:${g.group}`,
+				label: t(`connectionDialog.platformGroups.${g.group}`),
+				detail: String(g.engines.length),
+				checked: !!activeEngine.value && g.engines.includes(activeEngine.value),
+				children: g.engines.map(engineItem),
+			}));
+	}
 	async function chooseFilter(event: MouseEvent): Promise<void> {
 		const id = await showContextMenu(event, [
 			{ id: 'connected', label: t('explorer.filterConnected'), checked: onlyConnected.value },
 			{ type: 'separator' },
 			{ id: 'engine:', label: t('explorer.filterAllPlatforms'), checked: !activeEngine.value },
-			...usedEngines.value.map(engine => ({ id: `engine:${engine}`, label: getPlatform(engine).label, icon: () => h(EngineBadge, { engine }), checked: activeEngine.value === engine })),
+			...platformItems(),
 		]);
 		if (id === 'connected') onlyConnected.value = !onlyConnected.value;
 		else if (id?.startsWith('engine:')) activeEngine.value = (id.slice(7) || null) as typeof activeEngine.value;
@@ -307,7 +324,7 @@
 					</div>
 
 					<!-- Focusable as a whole (Tab lands on the selected row or the first one); arrow keys walk the rows. -->
-					<div v-show="showConnections" ref="tree" role="tree" tabindex="0" class="px-3 pb-3 outline-none" @focus="enterTree" @keydown="onTreeKeys" @dragleave="onTreeLeave">
+					<div v-show="showConnections" :ref="setTree" role="tree" tabindex="0" class="px-3 pb-3 outline-none" @focus="enterTree" @keydown="onTreeKeys" @dragleave="onTreeLeave">
 						<p v-if="search && visibleConnections.length === 0" class="px-2 py-3 text-xs text-zinc-400">{{ t('explorer.noMatches', { query: search }) }}</p>
 						<!-- Empty like Views and Snippets: the first one is created right here. -->
 						<button

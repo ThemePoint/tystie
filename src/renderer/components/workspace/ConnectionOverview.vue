@@ -1,5 +1,5 @@
 <script setup lang="ts">
-	import { dialectOf, getPlatform, hasQueries, isSqlPlatform } from '../../../shared/platforms';
+	import { dialectOf, getPlatform, hasQueries, isKvStore, isSqlPlatform } from '../../../shared/platforms';
 	import { computed, watch, watchEffect } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { Plug, RefreshCw, SquareTerminal, Unplug, X } from 'lucide-vue-next';
@@ -8,6 +8,8 @@
 	import OverviewPanel from './OverviewPanel.vue';
 	import ActivityView from './ActivityView.vue';
 	import PerformanceView from './PerformanceView.vue';
+	import KvStatsView from '../kv/KvStatsView.vue';
+	import { forgetKvServer, kvServerOf, loadKvOverview, loadKvStats } from '../kv/useKvServer';
 	import ConnectionLogs from '../logs/ConnectionLogs.vue';
 	import { sectionsFor } from './sections';
 	import { shortVersion } from './connectionDetails';
@@ -17,6 +19,8 @@
 	import { useQueryDocs } from '../../composables/useQueryDocs';
 	import { forgetInsights, insightsJump, insightsOf, loadReport, loadSessions } from '../../composables/useConnectionInsights';
 	import { hasPerformance } from '../../../shared/performance';
+	import { hasPlatformInfo } from '../../../shared/platformInfo';
+	import { forgetPlatformInfo, loadPlatformInfo, platformInfoOf } from '../../composables/usePlatformInfo';
 
 	/**
 	 * A connection's page: a slim bar (name, platform, version, status, console, connect) like the table and
@@ -43,7 +47,11 @@
 	watch(
 		status,
 		(next, previous) => {
-			if (previous === 'connected' && next !== 'connected') forgetInsights(props.connection.id);
+			if (previous === 'connected' && next !== 'connected') {
+				forgetInsights(props.connection.id);
+				forgetKvServer(props.connection.id);
+				forgetPlatformInfo(props.connection.id);
+			}
 		},
 		{ flush: 'sync' },
 	);
@@ -54,19 +62,42 @@
 	});
 
 	const insights = computed(() => insightsOf(props.connection.id));
-	const showsSessions = computed(() => getPlatform(props.connection.engine).kind === 'server');
-	const refreshing = computed(() =>
-		connectionSection.value === 'activity' ? insights.value.loadingSessions : connectionSection.value === 'performance' ? insights.value.loadingReport : insights.value.loadingSessions || insights.value.loadingReport,
+	const kv = computed(() => isKvStore(props.connection.engine));
+	const showsSessions = computed(() => getPlatform(props.connection.engine).kind === 'server' && !kv.value && props.connection.engine !== 'bigtable');
+	/** QuestDB, CrateDB, Materialize, Redpanda, …: their own sections on the overview and the sessions tab. */
+	const info = computed(() => hasPlatformInfo(props.connection.engine));
+	const refreshing = computed(
+		() =>
+			(info.value && connectionSection.value !== 'performance' && platformInfoOf(props.connection.id).loading) ||
+			(kv.value
+				? connectionSection.value === 'performance'
+					? kvServerOf(props.connection.id).loadingStats
+					: kvServerOf(props.connection.id).loadingOverview
+				: connectionSection.value === 'activity'
+					? insights.value.loadingSessions
+					: connectionSection.value === 'performance'
+						? insights.value.loadingReport
+						: insights.value.loadingSessions || insights.value.loadingReport),
 	);
 	const canRefresh = computed(() => status.value === 'connected' && connectionSection.value !== 'logs');
 	function refresh(): void {
 		const id = props.connection.id;
+		if (kv.value) return void (connectionSection.value === 'performance' ? loadKvStats(id) : loadKvOverview(id));
+		if (info.value && connectionSection.value !== 'performance') void loadPlatformInfo(id);
 		if (connectionSection.value !== 'performance' && showsSessions.value) void loadSessions(id);
 		if (connectionSection.value !== 'activity' && hasPerformance(props.connection.engine)) void loadReport(id);
 	}
 	/** Small counts next to the tab names: sessions that wait. */
 	const waiting = computed(() => (insights.value.sessions ?? []).filter(s => s.blockedBy.length).length);
-	const consoleLabel = computed(() => t(dialectOf(props.connection.engine) === 'opensearch' ? 'overview.searchConsole' : isSqlPlatform(props.connection.engine) ? 'overview.sqlEditor' : 'overview.shell'));
+	const consoleLabel = computed(() =>
+		t(
+			dialectOf(props.connection.engine) === 'opensearch' || dialectOf(props.connection.engine) === 'vector' || dialectOf(props.connection.engine) === 'rest'
+				? 'overview.searchConsole'
+				: isSqlPlatform(props.connection.engine)
+					? 'overview.sqlEditor'
+					: 'overview.shell',
+		),
+	);
 </script>
 
 <template>
@@ -120,6 +151,7 @@
 		<div class="min-h-0 flex-1">
 			<OverviewPanel v-if="connectionSection === 'overview'" :connection="connection" />
 			<ActivityView v-else-if="connectionSection === 'activity'" :connection="connection" />
+			<KvStatsView v-else-if="connectionSection === 'performance' && kv" :connection="connection" />
 			<PerformanceView v-else-if="connectionSection === 'performance'" :connection="connection" />
 			<div v-else class="h-full overflow-y-auto px-5 py-4">
 				<ConnectionLogs :connection-id="connection.id" />

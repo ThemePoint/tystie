@@ -15,8 +15,10 @@
 	import BrokerDashboard from './components/broker/BrokerDashboard.vue';
 	import KafkaDashboard from './components/kafka/KafkaDashboard.vue';
 	import NatsDashboard from './components/nats/NatsDashboard.vue';
+	import KvBrowser from './components/kv/KvBrowser.vue';
+	import BigtableBrowser from './components/bigtable/BigtableBrowser.vue';
 	import CloudQueueDashboard from './components/cloudqueue/CloudQueueDashboard.vue';
-	import { isBroker, isCloudQueue, isKafka, isNats, isObjectStorage } from '../shared/platforms';
+	import { isBroker, isCloudQueue, isKafka, isKvStore, isNats, isObjectStorage } from '../shared/platforms';
 	import VirtualViewPage from './components/data/VirtualViewPage.vue';
 	import VirtualViewDialog from './components/data/VirtualViewDialog.vue';
 	import BoardPage from './components/boards/BoardPage.vue';
@@ -203,6 +205,8 @@
 								<BrokerDashboard v-else-if="tab.kind === 'table' && isBroker(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :tab-key="tab.key" :vhost="tab.schema!" :table="tab.table ?? ''" />
 								<KafkaDashboard v-else-if="tab.kind === 'table' && isKafka(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :tab-key="tab.key" :table="tab.table ?? ''" />
 								<NatsDashboard v-else-if="tab.kind === 'table' && isNats(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :tab-key="tab.key" :table="tab.table ?? ''" />
+								<KvBrowser v-else-if="tab.kind === 'table' && isKvStore(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :schema="tab.schema" :table="tab.table ?? '*'" />
+								<BigtableBrowser v-else-if="tab.kind === 'table' && connectionOf(tab.connectionId)!.engine === 'bigtable'" :connection="connectionOf(tab.connectionId)!" :instance="tab.schema ?? ''" :table="tab.table ?? ''" />
 								<CloudQueueDashboard
 									v-else-if="tab.kind === 'table' && isCloudQueue(connectionOf(tab.connectionId)!.engine)"
 									:connection="connectionOf(tab.connectionId)!"
