@@ -40,9 +40,15 @@ export function fileIcon(key: string): Component {
 	return File;
 }
 
-/** Parses the first lines of a CSV/TSV preview for a small table (quotes respected, at most `max` rows). */
-export function csvRows(text: string, max: number = 50): string[][] {
-	const delimiter = (text.split('\n', 1)[0].match(/\t/g)?.length ?? 0) > (text.split('\n', 1)[0].match(/,/g)?.length ?? 0) ? '\t' : text.split('\n', 1)[0].includes(';') && !text.split('\n', 1)[0].includes(',') ? ';' : ',';
+/** The separator of a CSV/TSV by its first line: the one of tab, semicolon, pipe and comma it has most of (comma when none). */
+export function csvDelimiter(text: string): string {
+	const first = text.split('\n', 1)[0];
+	const count = (c: string): number => first.split(c).length - 1;
+	return ['\t', ';', '|', ','].reduce((best, c) => (count(c) > count(best) ? c : best), ',');
+}
+
+/** Parses the first lines of a CSV/TSV for a table (quotes respected, at most `max` rows). */
+export function csvRows(text: string, max: number = 50, delimiter: string = csvDelimiter(text)): string[][] {
 	const rows: string[][] = [];
 	let row: string[] = [];
 	let cell = '';

@@ -219,7 +219,8 @@
 				</div>
 				<template v-else>
 					<!-- Switches between the view and the text, and line wrapping for text. -->
-					<div v-if="hasSource || showsText" class="fv-toolbar">
+					<!-- The table has its own row of switches and takes these in. -->
+					<div v-if="(hasSource || showsText) && !(view === 'table' && !source)" class="fv-toolbar">
 						<template v-if="hasSource">
 							<button type="button" class="fv-tool" :class="{ on: !source }" @click="source = false">{{ t(`storage.view.as.${view}`) }}</button>
 							<button type="button" class="fv-tool" :class="{ on: source }" @click="source = true">{{ t('storage.view.source') }}</button>
@@ -239,7 +240,12 @@
 							<audio :src="url" controls preload="metadata" class="w-full max-w-xl" @loadedmetadata="media" />
 						</div>
 						<MarkdownViewer v-else-if="view === 'markdown' && text" :text="text.content" />
-						<TableViewer v-else-if="view === 'table' && text" :key="objectKey" :text="text.content" :truncated="text.truncated" @info="info" />
+						<TableViewer v-else-if="view === 'table' && text" :key="objectKey" :text="text.content" :truncated="text.truncated" @info="info">
+							<template #lead>
+								<button type="button" class="fv-tool on">{{ t('storage.view.as.table') }}</button>
+								<button type="button" class="fv-tool" @click="source = true">{{ t('storage.view.source') }}</button>
+							</template>
+						</TableViewer>
 					</template>
 					<p v-else class="flex items-center gap-1.5 p-6 text-zinc-400"><Loader2 class="size-3.5 animate-spin" />{{ t('storage.loading') }}</p>
 				</template>
