@@ -1,4 +1,5 @@
 <script setup lang="ts">
+	import './viewer.css';
 	import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { Minus, Plus } from 'lucide-vue-next';

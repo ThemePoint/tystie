@@ -1,4 +1,5 @@
 <script setup lang="ts">
+	import './viewers/viewer.css';
 	import { computed, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { Copy, Download, Info, Link, Loader2, RefreshCw } from 'lucide-vue-next';
@@ -267,23 +268,5 @@
 	}
 	.icon {
 		@apply grid size-7 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-40;
-	}
-</style>
-
-<style>
-	@reference '../../style.css';
-
-	/* Shared by the viewers: their own row of switches above the content. */
-	.fv-toolbar {
-		@apply flex h-9 shrink-0 items-center gap-0.5 border-b border-zinc-100 bg-white px-2;
-	}
-	.fv-tool {
-		@apply h-6 rounded-md px-2 text-[11px] font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900;
-	}
-	.fv-tool.on {
-		@apply bg-zinc-100 text-zinc-900;
-	}
-	.fv-tool-icon {
-		@apply grid size-6 place-items-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900;
 	}
 </style>

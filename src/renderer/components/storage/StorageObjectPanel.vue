@@ -10,6 +10,8 @@
 	import { showToast } from '../../composables/useToast';
 	import { cleanError } from '../query/useStatementRunner';
 	import { csvRows, fileIcon } from './storageFormat';
+	import { viewOf, type FileView } from './fileKinds';
+	import PdfViewer from './viewers/PdfViewer.vue';
 
 	/** One object: what it is (size, type, metadata), what is in it (preview) and what to do with it. */
 	const props = defineProps<{ connection: Connection; bucket: string; objectKey: string }>();
@@ -21,6 +23,8 @@
 	const loading = ref<boolean>(true);
 	const error = ref<string>('');
 	const previewError = ref<string>('');
+	/** PDFs, audio and video: their address in the local cache (see the file tab). */
+	const media = ref<{ view: FileView; url: string } | null>(null);
 
 	async function load(): Promise<void> {
 		loading.value = true;
@@ -28,6 +32,7 @@
 		previewError.value = '';
 		details.value = null;
 		preview.value = null;
+		media.value = null;
 		const key = props.objectKey;
 		try {
 			const result = await window.api.connections.storage(props.connection.id, { op: 'details', bucket: props.bucket, key });
@@ -40,7 +45,13 @@
 		}
 		try {
 			const result = await window.api.connections.storage(props.connection.id, { op: 'preview', bucket: props.bucket, key });
-			if (key === props.objectKey && result.op === 'preview') preview.value = result.preview;
+			if (key !== props.objectKey || result.op !== 'preview') return;
+			preview.value = result.preview;
+			const view = viewOf(key, result.preview.contentType);
+			if (view === 'pdf' || view === 'audio' || view === 'video') {
+				const opened = await window.api.connections.storage(props.connection.id, { op: 'open', bucket: props.bucket, key });
+				if (key === props.objectKey && opened.op === 'open') media.value = { view, url: opened.url };
+			}
 		} catch (err) {
 			previewError.value = cleanError(err);
 		} finally {
@@ -201,6 +212,11 @@
 					<pre v-else-if="preview.kind === 'text'" class="max-h-[28rem] overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-zinc-800" data-selectable>{{
 						pretty
 					}}</pre>
+					<div v-else-if="media?.view === 'pdf'" class="flex h-[32rem] flex-col overflow-hidden rounded-lg border border-zinc-200">
+						<PdfViewer :key="media.url" :src="media.url" />
+					</div>
+					<video v-else-if="media?.view === 'video'" :src="media.url" controls preload="metadata" class="max-h-80 w-full rounded-lg bg-zinc-950" />
+					<audio v-else-if="media?.view === 'audio'" :src="media.url" controls preload="metadata" class="w-full" />
 					<p v-else class="text-zinc-500">{{ t('storage.noPreview', { type: preview.contentType ?? '—' }) }}</p>
 				</template>
 			</section>

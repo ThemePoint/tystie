@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import { STORAGE_DELIMITER, type StorageListing, type StorageObject } from '../../shared/objectStorage';
+import { guessType, STORAGE_DELIMITER, type StorageListing, type StorageObject } from '../../shared/objectStorage';
 import { present, type ObjectStore } from './store';
 
 /**
@@ -122,7 +122,8 @@ export function fileServerStore(server: FileServer): ObjectStore {
 				size: entry.size,
 				modified: entry.modified?.toISOString() ?? null,
 				...(entry.etag ? { etag: entry.etag } : {}),
-				...(entry.contentType ? { contentType: entry.contentType } : {}),
+				// SFTP and FTP know no types (WebDAV may): then the name tells, when it can.
+				...(entry.contentType ? { contentType: entry.contentType } : guessType(key) !== 'application/octet-stream' ? { contentType: guessType(key) } : {}),
 				metadata: {},
 				properties: present({ permissions: entry.permissions, owner: entry.owner, created: entry.created?.toISOString() }),
 			};

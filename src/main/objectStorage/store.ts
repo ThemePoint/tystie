@@ -124,6 +124,8 @@ async function preview(store: ObjectStore, bucket: string, key: string): Promise
 		const bytes = await store.read(bucket, key, null);
 		return { kind: 'image', content: `data:${type};base64,${bytes.toString('base64')}`, truncated: false, contentType: type };
 	}
+	// PDFs, audio and video are shown in the file tab, never as text (a PDF can be plain ASCII).
+	if (/^(application\/pdf|audio\/|video\/)/.test(type)) return { kind: 'binary', content: '', truncated: true, contentType: type };
 	const bytes = await store.read(bucket, key, Math.min(details.size, PREVIEW_BYTES) || PREVIEW_BYTES);
 	const truncated = details.size > bytes.length;
 	// Text when it says so, or when the first bytes look like text (no NUL, valid UTF-8 mostly).
