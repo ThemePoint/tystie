@@ -101,7 +101,7 @@ watch(tabsState.tabs, list => {
 		const known = await loadRecent();
 		const byConnection = new Map<string, WorkspaceTab[]>();
 		for (const tab of tabsState.tabs.value) {
-			if (tab.kind === 'board' || tab.kind === 'querybook' || tab.kind === 'cascade') continue;
+			if (tab.kind === 'board' || tab.kind === 'querybook' || tab.kind === 'cascade' || tab.kind === 'storagefile') continue;
 			byConnection.set(tab.connectionId, [...(byConnection.get(tab.connectionId) ?? []), toSaved(tab)]);
 		}
 		for (const [connectionId, tabs] of byConnection) {
@@ -144,7 +144,7 @@ async function bringBack(connectionId: string): Promise<void> {
 // ---- named workspaces ----
 /** The open tabs as a workspace would store them (Query Book tabs and one-off previews are left out). */
 function snapshot(): Pick<Workspace, 'tabs' | 'active' | 'side'> {
-	const list = tabsState.tabs.value.filter(tab => tab.kind !== 'querybook' && tab.kind !== 'cascade');
+	const list = tabsState.tabs.value.filter(tab => tab.kind !== 'querybook' && tab.kind !== 'cascade' && tab.kind !== 'storagefile');
 	const index = (key: string | null): number | undefined => {
 		const i = list.findIndex(tab => tab.key === key);
 		return i < 0 ? undefined : i;

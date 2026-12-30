@@ -10,11 +10,14 @@ import {
 	isTextLike,
 	PREVIEW_BYTES,
 	PREVIEW_IMAGE_BYTES,
+	MEDIA_VIEW_BYTES,
+	TEXT_VIEW_BYTES,
 	STORAGE_DELIMITER,
 	STORAGE_PAGE,
 	type StorageDetails,
 	type StorageListing,
 	type StorageObject,
+	type StorageProp,
 	type StoragePreview,
 	type StorageRequest,
 	type StorageResponse,
@@ -46,6 +49,13 @@ export interface ObjectStore {
 export interface StorageUi {
 	pickFolder(): Promise<string | null>;
 	pickFiles(): Promise<string[]>;
+	/** Loads a file into the local cache once (`object` names its version) and gives the page's address for it. */
+	cache(object: string, name: string, size: number, contentType: string, open: () => Promise<Readable>): Promise<string>;
+}
+
+/** The properties that have a value (empty strings and undefined dropped). */
+export function present(values: Partial<Record<StorageProp, string | undefined>>): Partial<Record<StorageProp, string>> {
+	return Object.fromEntries(Object.entries(values).filter(([, v]) => typeof v === 'string' && v.trim() !== '')) as Partial<Record<StorageProp, string>>;
 }
 
 /** Runs `work` over `items`, `limit` at a time. */
@@ -158,6 +168,22 @@ export async function handleStorage(store: ObjectStore, request: StorageRequest,
 		}
 		case 'link':
 			return { op: 'link', url: await store.link(request.bucket, request.key, request.seconds) };
+		case 'text': {
+			const { size } = await store.details(request.bucket, request.key);
+			const bytes = size ? await store.read(request.bucket, request.key, Math.min(size, TEXT_VIEW_BYTES)) : Buffer.alloc(0);
+			const truncated = size > bytes.length;
+			// Without a byte order mark; a cut can split a UTF-8 sequence at the end.
+			const text = bytes.toString('utf8').replace(/^\uFEFF/, '');
+			return { op: 'text', content: truncated ? text.replace(/\uFFFD+$/, '') : text, truncated, size };
+		}
+		case 'open': {
+			const details = await store.details(request.bucket, request.key);
+			if (details.size > MEDIA_VIEW_BYTES) throw new Error(`The file is too large to show here (${Math.round(details.size / 1024 / 1024)} MB). Download it instead`);
+			const contentType = details.contentType && details.contentType !== 'application/octet-stream' ? details.contentType : guessType(request.key);
+			const version = `${request.bucket}|${request.key}|${details.size}|${details.etag ?? details.modified ?? ''}`;
+			const url = await ui.cache(version, baseName(request.key), details.size, contentType, () => store.stream(request.bucket, request.key));
+			return { op: 'open', url, size: details.size, contentType };
+		}
 		case 'download': {
 			const folder = await ui.pickFolder();
 			if (!folder) return { op: 'download', count: 0, folder: null };

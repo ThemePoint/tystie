@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import type { Connection } from '../../shared/ipc';
 import { STORAGE_DELIMITER } from '../../shared/objectStorage';
 import { param } from '../drivers/types';
-import { eachLimit, type ObjectStore } from './store';
+import { eachLimit, present, type ObjectStore } from './store';
 
 const SCOPES = ['https://www.googleapis.com/auth/devstorage.read_write'];
 
@@ -18,6 +18,19 @@ interface GcsObject {
 	cacheControl?: string;
 	contentEncoding?: string;
 	metadata?: Record<string, string>;
+	generation?: string;
+	metageneration?: string;
+	timeCreated?: string;
+	crc32c?: string;
+	md5Hash?: string;
+	kmsKeyName?: string;
+	customerEncryption?: { encryptionAlgorithm?: string };
+	contentDisposition?: string;
+	contentLanguage?: string;
+	temporaryHold?: boolean;
+	eventBasedHold?: boolean;
+	retentionExpirationTime?: string;
+	retention?: { mode?: string; retainUntilTime?: string };
 }
 
 /** RFC 3986 encoding, as V4 signing wants it. */
@@ -83,7 +96,31 @@ export function openGcs(connection: Connection): ObjectStore {
 		},
 		async details(bucket: string, key: string) {
 			const o = await json<GcsObject>(objectUrl(bucket, key));
-			return { key, size: Number(o.size ?? 0), modified: o.updated ?? null, etag: o.etag, storageClass: o.storageClass, contentType: o.contentType, cacheControl: o.cacheControl, contentEncoding: o.contentEncoding, metadata: o.metadata ?? {} };
+			const holds = [o.temporaryHold ? 'temporary' : '', o.eventBasedHold ? 'event-based' : ''].filter(Boolean).join(', ');
+			const properties = present({
+				generation: o.generation ? `${o.generation}${o.metageneration ? ` · metageneration ${o.metageneration}` : ''}` : undefined,
+				created: o.timeCreated,
+				encryption: o.kmsKeyName ? 'Cloud KMS' : o.customerEncryption ? `Customer-supplied (${o.customerEncryption.encryptionAlgorithm ?? 'AES256'})` : 'Google-managed',
+				kmsKey: o.kmsKeyName,
+				crc32c: o.crc32c,
+				md5: o.md5Hash,
+				objectLock: o.retention?.mode ? `${o.retention.mode}${o.retention.retainUntilTime ? ` · ${o.retention.retainUntilTime}` : ''}` : o.retentionExpirationTime ? `retained until ${o.retentionExpirationTime}` : undefined,
+				legalHold: holds || undefined,
+				contentDisposition: o.contentDisposition,
+				contentLanguage: o.contentLanguage,
+			});
+			return {
+				key,
+				size: Number(o.size ?? 0),
+				modified: o.updated ?? null,
+				etag: o.etag,
+				storageClass: o.storageClass,
+				contentType: o.contentType,
+				cacheControl: o.cacheControl,
+				contentEncoding: o.contentEncoding,
+				metadata: o.metadata ?? {},
+				properties,
+			};
 		},
 		async read(bucket: string, key: string, bytes: number | null) {
 			const response = await call(`${objectUrl(bucket, key)}?alt=media`, { headers: bytes ? { Range: `bytes=0-${bytes - 1}` } : {} });

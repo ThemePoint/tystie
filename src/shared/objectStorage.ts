@@ -13,6 +13,40 @@ export const STORAGE_PAGE = 200;
 export const PREVIEW_BYTES = 512 * 1024;
 /** Images up to this size are previewed whole. */
 export const PREVIEW_IMAGE_BYTES = 8 * 1024 * 1024;
+/** Bytes of text the file tab shows at most (code, CSV, Markdown). */
+export const TEXT_VIEW_BYTES = 5 * 1024 * 1024;
+/** Images, PDFs, audio and video up to this size open in the file tab (loaded once into a local cache). */
+export const MEDIA_VIEW_BYTES = 2 * 1024 * 1024 * 1024;
+
+/**
+ * Facts of one store worth showing besides the common ones (i18n: storage.props.<key>). Each store
+ * fills what it knows, e.g. S3 the version and encryption, Azure the blob type and tier, SFTP owner
+ * and permissions.
+ */
+export const STORAGE_PROPS = [
+	'versionId',
+	'generation',
+	'created',
+	'blobType',
+	'accessTier',
+	'encryption',
+	'kmsKey',
+	'checksum',
+	'md5',
+	'crc32c',
+	'objectLock',
+	'legalHold',
+	'leaseState',
+	'tags',
+	'contentDisposition',
+	'contentLanguage',
+	'expires',
+	'restore',
+	'replication',
+	'permissions',
+	'owner',
+] as const;
+export type StorageProp = (typeof STORAGE_PROPS)[number];
 
 export interface StorageObject {
 	/** Full key, e.g. `logs/2026/12/app.json`. */
@@ -39,6 +73,8 @@ export interface StorageDetails extends StorageObject {
 	contentEncoding?: string;
 	/** User metadata (x-amz-meta-*, GCS metadata, Azure metadata). */
 	metadata: Record<string, string>;
+	/** What the store says beyond that (see STORAGE_PROPS). */
+	properties?: Partial<Record<StorageProp, string>>;
 	/** e.g. `s3://bucket/key`, `gs://…`, `https://account.blob.core.windows.net/…`. */
 	uri: string;
 }
@@ -66,7 +102,11 @@ export type StorageRequest =
 	/** Saves objects (or folders) to a folder the user picks; asks where in main. */
 	| { op: 'download'; bucket: string; keys: string[] }
 	/** Picks files in main and uploads them below `prefix`; `paths` for dropped files. */
-	| { op: 'upload'; bucket: string; prefix: string; paths?: string[] };
+	| { op: 'upload'; bucket: string; prefix: string; paths?: string[] }
+	/** The text of a file for the file tab, at most TEXT_VIEW_BYTES. */
+	| { op: 'text'; bucket: string; key: string }
+	/** Loads a file into the local cache and gives an address the page can show it from (images, PDF, audio, video). */
+	| { op: 'open'; bucket: string; key: string };
 
 export type StorageResponse =
 	| { op: 'list'; listing: StorageListing }
@@ -76,9 +116,11 @@ export type StorageResponse =
 	| { op: 'mkdir' }
 	| { op: 'link'; url: string }
 	| { op: 'download'; count: number; folder: string | null }
-	| { op: 'upload'; count: number };
+	| { op: 'upload'; count: number }
+	| { op: 'text'; content: string; truncated: boolean; size: number }
+	| { op: 'open'; url: string; size: number; contentType: string };
 
-export const STORAGE_OPS = ['list', 'details', 'preview', 'delete', 'mkdir', 'link', 'download', 'upload'] as const;
+export const STORAGE_OPS = ['list', 'details', 'preview', 'delete', 'mkdir', 'link', 'download', 'upload', 'text', 'open'] as const;
 
 /** Most link lifetime the stores accept (S3 and GCS: 7 days). */
 export const LINK_MAX_SECONDS = 7 * 24 * 3600;
@@ -129,6 +171,22 @@ export function guessType(key: string): string {
 		zip: 'application/zip',
 		gz: 'application/gzip',
 		parquet: 'application/vnd.apache.parquet',
+		bmp: 'image/bmp',
+		apng: 'image/apng',
+		mp4: 'video/mp4',
+		m4v: 'video/mp4',
+		webm: 'video/webm',
+		mov: 'video/quicktime',
+		ogv: 'video/ogg',
+		mp3: 'audio/mpeg',
+		m4a: 'audio/mp4',
+		aac: 'audio/aac',
+		wav: 'audio/wav',
+		ogg: 'audio/ogg',
+		oga: 'audio/ogg',
+		opus: 'audio/ogg',
+		flac: 'audio/flac',
+		weba: 'audio/webm',
 	};
 	return types[ext] ?? 'application/octet-stream';
 }

@@ -1,11 +1,11 @@
-import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListBucketsCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectsCommand, GetObjectCommand, GetObjectTaggingCommand, HeadObjectCommand, ListBucketsCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { fromIni, fromNodeProviderChain } from '@aws-sdk/credential-providers';
 import { Readable } from 'node:stream';
 import type { Connection } from '../../shared/ipc';
 import { STORAGE_DELIMITER } from '../../shared/objectStorage';
 import { CONNECT_TIMEOUT_MS, param, type Endpoint } from '../drivers/types';
-import type { ObjectStore } from './store';
+import { present, type ObjectStore } from './store';
 
 /** "true", "1", "yes" → true; anything else → `fallback`. */
 const flag = (value: string | undefined, fallback: boolean): boolean => (value === undefined || value === '' ? fallback : /^(1|true|yes|on)$/i.test(value));
@@ -52,8 +52,41 @@ export function openS3(connection: Connection, endpoint: Endpoint, defaults: { p
 			};
 		},
 		async details(bucket: string, key: string) {
-			const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+			const [head, tags] = await Promise.all([
+				client.send(new HeadObjectCommand({ Bucket: bucket, Key: key, ChecksumMode: 'ENABLED' })),
+				// Tags need their own permission (s3:GetObjectTagging): without it there are none to show.
+				client.send(new GetObjectTaggingCommand({ Bucket: bucket, Key: key })).then(
+					t => t.TagSet ?? [],
+					() => [],
+				),
+			]);
+			const checksum = head.ChecksumSHA256
+				? `SHA-256 ${head.ChecksumSHA256}`
+				: head.ChecksumSHA1
+					? `SHA-1 ${head.ChecksumSHA1}`
+					: head.ChecksumCRC64NVME
+						? `CRC64NVME ${head.ChecksumCRC64NVME}`
+						: head.ChecksumCRC32C
+							? `CRC32C ${head.ChecksumCRC32C}`
+							: head.ChecksumCRC32
+								? `CRC32 ${head.ChecksumCRC32}`
+								: undefined;
+			const properties = present({
+				versionId: head.VersionId && head.VersionId !== 'null' ? head.VersionId : undefined,
+				encryption: head.ServerSideEncryption,
+				kmsKey: head.SSEKMSKeyId,
+				checksum,
+				objectLock: head.ObjectLockMode ? `${head.ObjectLockMode}${head.ObjectLockRetainUntilDate ? ` · ${head.ObjectLockRetainUntilDate.toISOString()}` : ''}` : undefined,
+				legalHold: head.ObjectLockLegalHoldStatus,
+				tags: tags.length ? tags.map(t => `${t.Key}=${t.Value}`).join(', ') : undefined,
+				contentDisposition: head.ContentDisposition,
+				contentLanguage: head.ContentLanguage,
+				expires: head.ExpiresString ?? head.Expires?.toISOString(),
+				restore: head.Restore,
+				replication: head.ReplicationStatus,
+			});
 			return {
+				properties,
 				key,
 				size: head.ContentLength ?? 0,
 				modified: head.LastModified?.toISOString() ?? null,

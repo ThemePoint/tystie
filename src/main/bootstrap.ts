@@ -8,6 +8,7 @@ import { registerCliToolsIpc } from './cloud/cliToolsIpc';
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import { IPC, type AppInfo } from '../shared/ipc';
 import { registerConnectionsIpc } from './connections/ipc';
+import { serveCachedFiles } from './objectStorage/fileCache';
 import { registerLogsIpc } from './logs/ipc';
 import { registerQueriesIpc } from './queries/ipc';
 import { registerQueryBookIpc } from './queries/queryBookIpc';
@@ -42,6 +43,9 @@ export async function bootstrap(): Promise<void> {
 	const ownPage = (url: string): boolean => (MAIN_WINDOW_VITE_DEV_SERVER_URL ? url.startsWith(new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL).origin) : url.startsWith('file://'));
 	session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => callback(CLIPBOARD.has(permission) && ownPage(details.requestingUrl || wc.getURL())));
 	session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => CLIPBOARD.has(permission) && ownPage(origin));
+
+	// Files opened in the file tab (images, PDFs, audio, video), see objectStorage/fileCache.
+	serveCachedFiles();
 
 	ipcMain.handle(IPC.APP_INFO, (): AppInfo => ({ name: app.getName(), version: app.getVersion(), platform: process.platform }));
 	// Brotli for the value decoder: at most 32 MiB in, 16 MiB out (no zip bombs).

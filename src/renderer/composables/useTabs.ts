@@ -19,6 +19,8 @@ const keyOf = (tab: OpenTab): string => {
 			return `s:${tab.connectionId}|${tab.schema}|${tab.table ?? `+${tab.id}`}`;
 		case 'object':
 			return `o:${tab.connectionId}|${tab.schema}|${tab.id}|${tab.table}`;
+		case 'storagefile':
+			return `f:${tab.connectionId}|${tab.table}|${tab.id}`;
 		case 'compare':
 			// One comparison per schema; picking another counterpart updates it in place.
 			return `c:${tab.connectionId}|${tab.schema}`;
@@ -54,6 +56,8 @@ const current = computed<OpenTab | null>(() => {
 	if (design) return { kind: 'design', connectionId: design.connectionId, schema: design.schema, id: design.id, ...(design.table !== null ? { table: design.table } : {}) };
 	const cascade = explorer.selectedCascade.value;
 	if (cascade) return { kind: 'cascade', connectionId: cascade.connectionId, schema: cascade.schema, table: cascade.table, id: cascade.id };
+	const storageFile = explorer.selectedStorageFile.value;
+	if (storageFile) return { kind: 'storagefile', connectionId: storageFile.connectionId, table: storageFile.bucket, id: storageFile.key };
 	const object = explorer.selectedObject.value;
 	if (object) return { kind: 'object', connectionId: object.connectionId, schema: object.schema, table: object.name, id: `${object.kind}|${object.detail ?? ''}` };
 	const board = boards.selected.value;
@@ -130,7 +134,7 @@ watch(
 function persist(): void {
 	if (!loaded) return;
 	clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => void window.api.workspace.saveTabs(tabs.value.filter(tab => tab.kind !== 'design' && tab.kind !== 'cascade').map(({ key: _key, ...tab }) => tab)), 300);
+	saveTimer = setTimeout(() => void window.api.workspace.saveTabs(tabs.value.filter(tab => tab.kind !== 'design' && tab.kind !== 'cascade' && tab.kind !== 'storagefile').map(({ key: _key, ...tab }) => tab)), 300);
 }
 
 function activate(tab: Tab): void {
@@ -138,6 +142,7 @@ function activate(tab: Tab): void {
 	else if (tab.kind === 'diagram') explorer.selectDiagram(tab.connectionId, tab.schema!);
 	else if (tab.kind === 'design') explorer.selectDesign({ connectionId: tab.connectionId, schema: tab.schema ?? '', table: tab.table ?? null, id: tab.id ?? '' });
 	else if (tab.kind === 'cascade') explorer.selectCascade({ connectionId: tab.connectionId, schema: tab.schema ?? '', table: tab.table ?? '', id: tab.id ?? '' });
+	else if (tab.kind === 'storagefile') explorer.selectStorageFile({ connectionId: tab.connectionId, bucket: tab.table ?? '', key: tab.id ?? '' });
 	else if (tab.kind === 'object') {
 		const [kind, ...detail] = (tab.id ?? '').split('|');
 		explorer.selectObject({ connectionId: tab.connectionId, schema: tab.schema ?? '', kind: kind as ObjectKind, name: tab.table ?? '', detail: detail.join('|') || undefined });

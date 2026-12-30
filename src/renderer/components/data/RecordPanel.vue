@@ -1,4 +1,6 @@
 <script setup lang="ts">
+	/** A `|` in a template cast reads as a Vue 2 filter to the linter. */
+	type DateMode = 'date' | 'time' | 'datetime';
 	import { useEscapeClose } from '../../composables/useEscapeClose';
 	import { useSidePanel } from '../../composables/useSidePanel';
 	import { computed, reactive, watch, ref } from 'vue';
@@ -111,7 +113,7 @@
 					v-else-if="(editors[c].kind === 'date' || editors[c].kind === 'time' || editors[c].kind === 'datetime') && canEdit(c)"
 					:model-value="draftOf(c)"
 					variant="field"
-					:mode="editors[c].kind as 'date' | 'time' | 'datetime'"
+					:mode="editors[c].kind as DateMode"
 					:placeholder="row.cells[c] === null ? 'null' : undefined"
 					@update:model-value="(v: string) => (drafts[c] = v)"
 					@commit="commitDraft(c)"

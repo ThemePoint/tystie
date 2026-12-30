@@ -62,6 +62,7 @@ export async function openSftp(connection: Connection, endpoint: Endpoint, trust
 		size: Number(attrs.size ?? 0),
 		modified: attrs.mtime ? new Date(attrs.mtime * 1000) : null,
 		permissions: permissionsOf(attrs.mode),
+		owner: `${attrs.uid}:${attrs.gid}`,
 	});
 
 	async function list(path: string): Promise<FileEntry[]> {

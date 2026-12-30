@@ -8,6 +8,10 @@ import log from './logger';
 import { appIcon } from './window';
 import { installAppMenu } from './menu';
 import { isMac, isWindows } from './platform';
+import { registerFileScheme } from './objectStorage/fileCache';
+
+// Custom schemes must be known before the app is ready: the file tab's cached files (see fileCache).
+registerFileScheme();
 
 // Windows: the Squirrel installer starts the app once per install / update / uninstall step to
 // create or remove shortcuts (electron-squirrel-startup does that). Such a run quits straight away.

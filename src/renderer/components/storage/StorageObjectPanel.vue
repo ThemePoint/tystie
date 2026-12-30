@@ -1,7 +1,7 @@
 <script setup lang="ts">
 	import { computed, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
-	import { Clock3, Copy, Download, Link, Loader2, Trash2, X } from 'lucide-vue-next';
+	import { Clock3, Copy, Download, Link, Loader2, SquareArrowOutUpRight, Trash2, X } from 'lucide-vue-next';
 	import type { Connection } from '../../../shared/ipc';
 	import { baseName, type StorageDetails, type StoragePreview } from '../../../shared/objectStorage';
 	import { isFileServer } from '../../../shared/platforms';
@@ -13,7 +13,7 @@
 
 	/** One object: what it is (size, type, metadata), what is in it (preview) and what to do with it. */
 	const props = defineProps<{ connection: Connection; bucket: string; objectKey: string }>();
-	const emit = defineEmits<{ close: []; download: [keys: string[]]; delete: [keys: string[]] }>();
+	const emit = defineEmits<{ close: []; download: [keys: string[]]; delete: [keys: string[]]; open: [key: string] }>();
 	const { t } = useI18n();
 
 	const details = ref<StorageDetails | null>(null);
@@ -146,6 +146,7 @@
 		</header>
 
 		<div class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
+			<button type="button" class="action" :title="t('storage.openInTab')" @click="emit('open', objectKey)"><SquareArrowOutUpRight class="size-3.5" />{{ t('storage.open') }}</button>
 			<button type="button" class="action" @click="emit('download', [objectKey])"><Download class="size-3.5" />{{ t('storage.download') }}</button>
 			<!-- One control: a link that lasts as long as allowed, and behind the clock a shorter one. File servers have no such links. -->
 			<span v-if="!isFileServer(connection.engine)" class="split">

@@ -15,6 +15,7 @@
 	import UiCheckbox from '../ui/UiCheckbox.vue';
 	import UiLayoutToggle from '../ui/UiLayoutToggle.vue';
 	import StorageObjectPanel from './StorageObjectPanel.vue';
+	import { useExplorer } from '../../composables/useExplorer';
 	import { fileIcon } from './storageFormat';
 
 	/**
@@ -85,6 +86,12 @@
 	const layout = useLayout('storage');
 	const gallery = computed(() => layout.value === 'gallery');
 	const open = ref<string | null>(null);
+	// A double click (or the panel's "Open") shows the file in a tab of its own.
+	const explorer = useExplorer();
+	function openTab(key: string): void {
+		open.value = null;
+		explorer.selectStorageFile({ connectionId: props.connection.id, bucket: props.bucket, key });
+	}
 	const root = ref<HTMLElement | null>(null);
 	const panel = ref<HTMLElement | null>(null);
 	const panelSize = useSidePanel('storageObject', root);
@@ -249,7 +256,7 @@
 						<span class="grid h-24 place-items-center"><Folder class="size-9 text-zinc-300" /></span>
 						<span class="truncate border-t border-zinc-100 px-2.5 py-2 font-medium text-zinc-800">{{ name(f) }}</span>
 					</div>
-					<div v-for="o in objects" :key="o.key" class="card" :class="{ picked: picked.has(o.key), active: open === o.key }" @click="open = open === o.key ? null : o.key">
+					<div v-for="o in objects" :key="o.key" class="card" :class="{ picked: picked.has(o.key), active: open === o.key }" @click="open = open === o.key ? null : o.key" @dblclick="openTab(o.key)">
 						<UiCheckbox class="pick" :model-value="picked.has(o.key)" :label="name(o.key)" @click.stop @update:model-value="toggle(o.key)" />
 						<span class="checker grid h-24 place-items-center overflow-hidden">
 							<img v-if="thumbs[o.key]" :src="thumbs[o.key]" :alt="name(o.key)" class="max-h-full max-w-full object-contain" />
@@ -288,7 +295,7 @@
 							<td />
 							<td />
 						</tr>
-						<tr v-for="o in objects" :key="o.key" class="row" :class="{ 'bg-zinc-100': open === o.key, 'bg-zinc-50': picked.has(o.key) && open !== o.key }" @click="open = open === o.key ? null : o.key">
+						<tr v-for="o in objects" :key="o.key" class="row" :class="{ 'bg-zinc-100': open === o.key, 'bg-zinc-50': picked.has(o.key) && open !== o.key }" @click="open = open === o.key ? null : o.key" @dblclick="openTab(o.key)">
 							<td class="pl-3" @click.stop><UiCheckbox :model-value="picked.has(o.key)" :label="name(o.key)" @update:model-value="toggle(o.key)" /></td>
 							<td class="truncate">
 								<span class="flex items-center gap-2"
@@ -307,7 +314,7 @@
 			<!-- The open file -->
 			<aside v-if="open" ref="panel" class="side-panel" :class="gallery ? 'overlay' : 'inline'" :style="{ width: `${panelSize.width.value}px` }">
 				<div class="panel-edge" role="separator" aria-orientation="vertical" :title="t('data.record.resize')" @pointerdown.prevent="panelSize.startResize" @dblclick="panelSize.reset" />
-				<StorageObjectPanel :connection="connection" :bucket="bucket" :object-key="open" @close="open = null" @download="download" @delete="remove" />
+				<StorageObjectPanel :connection="connection" :bucket="bucket" :object-key="open" @close="open = null" @download="download" @delete="remove" @open="openTab" />
 			</aside>
 
 			<!-- Drop from the Finder -->

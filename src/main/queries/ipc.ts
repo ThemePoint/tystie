@@ -156,10 +156,11 @@ export function registerQueriesIpc(): void {
 
 	ipcMain.handle(IPC.WORKSPACE_TABS_GET, (): OpenTab[] => getVaultData().openTabs);
 	// The vault schema validates the list; an invalid one throws and nothing is saved.
-	// Delete / key update previews (`cascade`) are one-off tabs, never saved.
+	// Delete / key update previews (`cascade`) and file tabs (`storagefile`) are one-off tabs, never saved.
 	ipcMain.handle(
 		IPC.WORKSPACE_TABS_SAVE,
-		(_e, tabs: OpenTab[]): void => void updateVaultData(d => void (d.openTabs = (Array.isArray(tabs) ? tabs : []).filter((tab): tab is OpenTab & { kind: Exclude<OpenTab['kind'], 'cascade'> } => tab.kind !== 'cascade'))),
+		(_e, tabs: OpenTab[]): void =>
+			void updateVaultData(d => void (d.openTabs = (Array.isArray(tabs) ? tabs : []).filter((tab): tab is OpenTab & { kind: Exclude<OpenTab['kind'], 'cascade' | 'storagefile'> } => tab.kind !== 'cascade' && tab.kind !== 'storagefile'))),
 	);
 
 	// ---- history: what consoles ran, per connection (the statement text stays in the vault) ----

@@ -560,7 +560,7 @@ export type VirtualViewInput = Omit<VirtualView, 'id'> & { id?: string };
 
 /** A tab of the main panel, restored after unlocking. */
 export interface OpenTab {
-	kind: 'table' | 'virtual' | 'console' | 'file' | 'diagram' | 'compare' | 'board' | 'object' | 'design' | 'querybook' | 'cascade';
+	kind: 'table' | 'virtual' | 'console' | 'file' | 'diagram' | 'compare' | 'board' | 'object' | 'design' | 'querybook' | 'cascade' | 'storagefile';
 	/** A board's tab ("View") has BOARD_TAB_SCOPE here, a Query Book entry's QUERY_BOOK_TAB_SCOPE: both belong to no connection. */
 	connectionId: string;
 	/**
@@ -568,6 +568,7 @@ export interface OpenTab {
 	 * for a database object (function, sequence, …) `kind|detail`, its name in `table`;
 	 * for the structure editor (`design`) of a new table an id of its own, `table` unset. Editor tabs are not saved.
 	 * A delete or key update preview (`cascade`): `kind:n` (see useRowCascade), not saved either.
+	 * A file of an object store or file server (`storagefile`): its key, the bucket in `table`.
 	 */
 	id?: string;
 	schema?: string;

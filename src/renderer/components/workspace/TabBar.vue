@@ -18,7 +18,9 @@
 	import { useBoards } from '../../composables/useBoards';
 	import { useContextMenu } from '../../composables/useContextMenu';
 	import CategoryDot from '../ui/CategoryDot.vue';
-	import { BookMarked, Bookmark, GitFork } from 'lucide-vue-next';
+	import { BookMarked, Bookmark, File, GitFork } from 'lucide-vue-next';
+	import { baseName } from '../../../shared/objectStorage';
+	import { fileIcon } from '../storage/storageFormat';
 	import { cascadeKind } from '../../composables/useRowCascade';
 	import { useQueryBook } from '../../composables/useQueryBook';
 	import { confirmCloseHeld, refreshHeld, useHeldTransactions } from '../../composables/useHeldTransactions';
@@ -81,10 +83,13 @@
 		design: PencilRuler,
 		querybook: BookMarked,
 		cascade: GitFork,
+		storagefile: File,
 	};
 
 	/** Buckets and RabbitMQ queues and exchanges are tables too, with icons of their own. */
 	function tabIcon(tab: Tab): Component {
+		// A file: the icon of its kind (image, code, table, …).
+		if (tab.kind === 'storagefile') return fileIcon(tab.id ?? '');
 		const engine = connections.value.find(c => c.id === tab.connectionId)?.engine;
 		if (tab.kind !== 'table' || !engine) return ICONS[tab.kind];
 		if (isObjectStorage(engine)) return Archive;
@@ -148,6 +153,8 @@
 				return tab.table ? `${tab.table} · ${t('tableDesign.structure')}` : t('tableDesign.newTable');
 			case 'cascade':
 				return `${tab.table} · ${t(`rowCascade.tab.${cascadeKind(tab.id)}`)}`;
+			case 'storagefile':
+				return baseName(tab.id ?? '');
 			case 'object':
 				return tab.table ?? '';
 			case 'compare':

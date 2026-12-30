@@ -1,6 +1,6 @@
 import type { Readable } from 'node:stream';
 import { STORAGE_DELIMITER, type StorageListing, type StorageObject } from '../../shared/objectStorage';
-import type { ObjectStore } from './store';
+import { present, type ObjectStore } from './store';
 
 /**
  * File servers (SFTP, FTP, WebDAV) in the bucket browser. They have real folders instead of keys:
@@ -15,6 +15,9 @@ export interface FileEntry {
 	modified: Date | null;
 	/** e.g. `rwxr-xr-x`, when the server says. */
 	permissions?: string;
+	/** User and group (names or ids), when the server says. */
+	owner?: string;
+	created?: Date | null;
 	etag?: string;
 	contentType?: string;
 }
@@ -120,7 +123,8 @@ export function fileServerStore(server: FileServer): ObjectStore {
 				modified: entry.modified?.toISOString() ?? null,
 				...(entry.etag ? { etag: entry.etag } : {}),
 				...(entry.contentType ? { contentType: entry.contentType } : {}),
-				metadata: (entry.permissions ? { permissions: entry.permissions } : {}) as Record<string, string>,
+				metadata: {},
+				properties: present({ permissions: entry.permissions, owner: entry.owner, created: entry.created?.toISOString() }),
 			};
 		},
 		read: async (_bucket: string, key: string, bytes: number | null) => server.read(joinPath(await root(), key), bytes),

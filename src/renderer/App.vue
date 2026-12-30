@@ -12,6 +12,7 @@
 	import ConnectionDialog from './components/connections/ConnectionDialog.vue';
 	import TableDataPage from './components/data/TableDataPage.vue';
 	import StorageBrowser from './components/storage/StorageBrowser.vue';
+	import StorageFileView from './components/storage/StorageFileView.vue';
 	import BrokerDashboard from './components/broker/BrokerDashboard.vue';
 	import KafkaDashboard from './components/kafka/KafkaDashboard.vue';
 	import NatsDashboard from './components/nats/NatsDashboard.vue';
@@ -201,6 +202,7 @@
 							<div v-if="visited.has(tab.key) && (tab.kind === 'board' || tab.kind === 'querybook' || connectionOf(tab.connectionId))" v-show="tab.key === mainKey || tab.key === sideKey" class="min-h-0 flex-1 overflow-hidden">
 								<BoardPage v-if="tab.kind === 'board'" :board-id="tab.id!" :tab-key="tab.key" />
 								<QueryBookPage v-else-if="tab.kind === 'querybook'" :entry-id="tab.id!" />
+								<StorageFileView v-else-if="tab.kind === 'storagefile'" :connection="connectionOf(tab.connectionId)!" :bucket="tab.table ?? ''" :object-key="tab.id ?? ''" />
 								<StorageBrowser v-else-if="tab.kind === 'table' && isObjectStorage(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :bucket="tab.table!" />
 								<BrokerDashboard v-else-if="tab.kind === 'table' && isBroker(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :tab-key="tab.key" :vhost="tab.schema!" :table="tab.table ?? ''" />
 								<KafkaDashboard v-else-if="tab.kind === 'table' && isKafka(connectionOf(tab.connectionId)!.engine)" :connection="connectionOf(tab.connectionId)!" :tab-key="tab.key" :table="tab.table ?? ''" />

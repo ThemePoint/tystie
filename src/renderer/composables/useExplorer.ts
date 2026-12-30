@@ -77,6 +77,13 @@ export interface CascadeRef {
 	id: string;
 }
 const selectedCascade = ref<CascadeRef | null>(null);
+/** A file of an object store or file server, shown in a tab of its own (see StorageFileView). */
+export interface StorageFileRef {
+	connectionId: string;
+	bucket: string;
+	key: string;
+}
+const selectedStorageFile = ref<StorageFileRef | null>(null);
 
 const query = computed(() => search.value.trim().toLowerCase());
 const matches = (text: string | undefined): boolean => !!text && text.toLowerCase().includes(query.value);
@@ -220,6 +227,7 @@ function reset(): void {
 	selectedObject.value = null;
 	selectedDesign.value = null;
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 }
 
 /** Saves a new connection in the vault and selects it. */
@@ -360,6 +368,7 @@ async function deleteConnection(id: string): Promise<void> {
 	if (selectedObject.value?.connectionId === id) selectedObject.value = null;
 	if (selectedDesign.value?.connectionId === id) selectedDesign.value = null;
 	if (selectedCascade.value?.connectionId === id) selectedCascade.value = null;
+	if (selectedStorageFile.value?.connectionId === id) selectedStorageFile.value = null;
 }
 
 /** Only opens or closes the branch; connecting is always an explicit action. */
@@ -380,6 +389,7 @@ function selectConnection(id: string): void {
 	selectedObject.value = null;
 	selectedDesign.value = null;
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 	closeSettings();
 }
 
@@ -401,6 +411,12 @@ function selectCascade(ref: CascadeRef): void {
 	selectedCascade.value = ref;
 }
 
+/** Shows a file of an object store or file server in a tab. */
+function selectStorageFile(ref: StorageFileRef): void {
+	selectConnection(ref.connectionId);
+	selectedStorageFile.value = ref;
+}
+
 function selectTable(ref: TableRef): void {
 	selectedConnectionId.value = ref.connectionId;
 	selectedTable.value = ref;
@@ -411,6 +427,7 @@ function selectTable(ref: TableRef): void {
 	selectedObject.value = null;
 	selectedDesign.value = null;
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 	closeSettings();
 }
 
@@ -436,6 +453,7 @@ function selectVirtualView(view: VirtualView): void {
 	selectedObject.value = null;
 	selectedDesign.value = null;
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 	closeSettings();
 }
 
@@ -449,6 +467,7 @@ function selectDocument(doc: DocumentRef): void {
 	selectedObject.value = null;
 	selectedDesign.value = null;
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 	closeSettings();
 }
 
@@ -462,6 +481,7 @@ function selectDiagram(connectionId: string, schema: string): void {
 	selectedObject.value = null;
 	selectedDesign.value = null;
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 	closeSettings();
 }
 
@@ -473,6 +493,7 @@ function selectCompare(connectionId: string, schema: string, other: string): voi
 	selectedDiagram.value = null;
 	selectedCompare.value = { connectionId, schema, other };
 	selectedCascade.value = null;
+	selectedStorageFile.value = null;
 	closeSettings();
 }
 
@@ -499,6 +520,8 @@ export function useExplorer() {
 		selectDesign,
 		selectedCascade,
 		selectCascade,
+		selectedStorageFile,
+		selectStorageFile,
 		activeEnvironment,
 		activeEngine,
 		inPickedCategory,

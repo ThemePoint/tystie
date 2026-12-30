@@ -4,7 +4,7 @@ import type { Readable } from 'node:stream';
 import type { Connection } from '../../shared/ipc';
 import { STORAGE_DELIMITER } from '../../shared/objectStorage';
 import { param, type Endpoint } from '../drivers/types';
-import { eachLimit, type ObjectStore } from './store';
+import { eachLimit, present, type ObjectStore } from './store';
 
 async function toBuffer(stream: NodeJS.ReadableStream | undefined): Promise<Buffer> {
 	const chunks: Buffer[] = [];
@@ -59,8 +59,36 @@ export function openAzureBlob(connection: Connection, endpoint: Endpoint): Objec
 			};
 		},
 		async details(container: string, key: string) {
-			const p = await service.getContainerClient(container).getBlobClient(key).getProperties();
+			const blob = service.getContainerClient(container).getBlobClient(key);
+			const p = await blob.getProperties();
+			// Tags need their own permission: without it there are none to show.
+			const tags = p.tagCount
+				? await blob.getTags().then(
+						t =>
+							Object.entries(t.tags)
+								.map(([k, v]) => `${k}=${v}`)
+								.join(', '),
+						() => undefined,
+					)
+				: undefined;
+			const properties = present({
+				versionId: p.versionId,
+				created: p.createdOn?.toISOString(),
+				blobType: p.blobType,
+				accessTier: p.accessTier ? `${p.accessTier}${p.accessTierInferred ? ' (inferred)' : ''}${p.archiveStatus ? ` · ${p.archiveStatus}` : ''}` : undefined,
+				encryption: p.isServerEncrypted ? `Server-side${p.encryptionScope ? ` · scope ${p.encryptionScope}` : ''}` : p.isServerEncrypted === false ? 'none' : undefined,
+				kmsKey: p.encryptionKeySha256 ? `customer key SHA-256 ${p.encryptionKeySha256}` : undefined,
+				md5: p.contentMD5 ? Buffer.from(p.contentMD5).toString('base64') : undefined,
+				objectLock: p.immutabilityPolicyMode ? `${p.immutabilityPolicyMode}${p.immutabilityPolicyExpiresOn ? ` · ${p.immutabilityPolicyExpiresOn.toISOString()}` : ''}` : undefined,
+				legalHold: p.legalHold ? 'on' : undefined,
+				leaseState: p.leaseState ? `${p.leaseState}${p.leaseDuration ? ` · ${p.leaseDuration}` : ''}` : undefined,
+				tags,
+				contentDisposition: p.contentDisposition,
+				contentLanguage: p.contentLanguage,
+				replication: p.objectReplicationSourceProperties?.length ? 'source' : p.objectReplicationDestinationPolicyId ? 'destination' : undefined,
+			});
 			return {
+				properties,
 				key,
 				size: p.contentLength ?? 0,
 				modified: p.lastModified?.toISOString() ?? null,

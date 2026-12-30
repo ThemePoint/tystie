@@ -96,6 +96,7 @@ export async function openFtp(connection: Connection, endpoint: Endpoint): Promi
 			size: info.size,
 			modified: info.modifiedAt ?? listDate(info.rawModifiedAt),
 			...(mode !== undefined ? { permissions: permissionsOf(mode) } : {}),
+			...(info.user ? { owner: info.group ? `${info.user}:${info.group}` : info.user } : {}),
 		};
 	};
 

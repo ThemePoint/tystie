@@ -38,6 +38,7 @@ import { GCP_INSTANCE_PATTERN, PLATFORMS, secretFieldsOf } from '../../shared/pl
 import { findProxies, listContexts, listNamespaces, listSecrets, listTargets, selectPods } from '../cloud/kube';
 import { KUBE_SELECTOR_PATTERN } from '../../shared/proxies';
 import { trustedHostKey } from '../cloud/proxy';
+import { cachedUrl } from '../objectStorage/fileCache';
 import { KUBE_CONTEXT_PATTERN, KUBE_NAMESPACE_PATTERN } from '../storage/schema';
 import { getVaultData, secretKeys, updateVaultData } from '../storage/vaultStore';
 import * as sessions from '../drivers/sessions';
@@ -368,7 +369,7 @@ export function registerConnectionsIpc(): void {
 		const r = request as StorageRequest | null;
 		const text = (v: unknown): boolean => typeof v === 'string' && v.length <= 1024;
 		if (!r || typeof r !== 'object' || !(STORAGE_OPS as readonly string[]).includes(r.op) || !text(r.bucket) || !r.bucket) throw new Error('Unknown request');
-		if ((r.op === 'details' || r.op === 'preview' || r.op === 'link') && (!text(r.key) || !r.key)) throw new Error('Unknown object');
+		if ((r.op === 'details' || r.op === 'preview' || r.op === 'link' || r.op === 'text' || r.op === 'open') && (!text(r.key) || !r.key)) throw new Error('Unknown object');
 		if ((r.op === 'delete' || r.op === 'download') && (!Array.isArray(r.keys) || !r.keys.length || r.keys.length > 10_000 || !r.keys.every(k => text(k) && k))) throw new Error('Unknown objects');
 		if ((r.op === 'list' || r.op === 'mkdir' || r.op === 'upload') && !text(r.prefix)) throw new Error('Unknown folder');
 		if (r.op === 'mkdir' && !r.prefix.replace(/\/+$/, '')) throw new Error('Folder name missing');
@@ -386,6 +387,8 @@ export function registerConnectionsIpc(): void {
 				const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
 				return result.canceled ? [] : result.filePaths;
 			},
+			// Per connection: the same key on two connections is not the same file.
+			cache: (object, name, size, contentType, open) => cachedUrl(`${id}|${object}`, name, size, contentType, open),
 		});
 	});
 	ipcMain.handle(IPC.CONNECTION_BROKER, (_e, id: string, request: unknown): Promise<BrokerResponse> => {

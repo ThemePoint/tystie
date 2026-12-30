@@ -14,11 +14,11 @@ import type { FileEntry, FileServer } from './fileServer';
  * /remote.php/dav/files/<user>). HTTPS when the SSL/TLS tab or port 443 say so.
  */
 
-const PROPFIND = `<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/><d:getcontenttype/></d:prop></d:propfind>`;
+const PROPFIND = `<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/><d:getcontenttype/><d:creationdate/></d:prop></d:propfind>`;
 
 const parser = new XMLParser({ removeNSPrefix: true, ignoreAttributes: true, parseTagValue: false, isArray: name => name === 'response' || name === 'propstat' });
 
-type Prop = { resourcetype?: { collection?: unknown } | string; getcontentlength?: string; getlastmodified?: string; getetag?: string; getcontenttype?: string };
+type Prop = { resourcetype?: { collection?: unknown } | string; getcontentlength?: string; getlastmodified?: string; getetag?: string; getcontenttype?: string; creationdate?: string };
 type Response = { href?: string; propstat?: { prop?: Prop; status?: string }[] };
 
 /** `/a b/` → `/a%20b/`, segment by segment. */
@@ -121,6 +121,7 @@ export function openWebdav(connection: Connection, endpoint: Endpoint): FileServ
 						modified: prop.getlastmodified ? new Date(prop.getlastmodified) : null,
 						...(prop.getetag ? { etag: prop.getetag.replace(/^W\//, '').replace(/"/g, '') } : {}),
 						...(prop.getcontenttype ? { contentType: prop.getcontenttype } : {}),
+						...(prop.creationdate && !Number.isNaN(Date.parse(prop.creationdate)) ? { created: new Date(prop.creationdate) } : {}),
 					},
 				},
 			];
