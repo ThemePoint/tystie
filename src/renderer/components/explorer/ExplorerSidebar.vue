@@ -2,6 +2,7 @@
 	import { computed, h, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 	import { useConnectionSelection } from './useConnectionSelection';
 	import { useCategoryFold } from './categoryFold';
+	import { useCategoryOrder } from './categoryOrder';
 	import { useConnectionDelete } from './useConnectionMenu';
 	import { useI18n } from 'vue-i18n';
 	import { ChevronDown, ChevronRight, Filter, Plus, Search, Star, X } from 'lucide-vue-next';
@@ -83,6 +84,7 @@
 	const showConnections = computed<boolean>(() => connectionsOpen.value || !!search.value.trim());
 	const selection = useConnectionSelection();
 	const { isFolded, toggle: toggleFold } = useCategoryFold();
+	const categoryOrder = useCategoryOrder();
 	const deleteConnections = useConnectionDelete();
 
 	/**
@@ -338,19 +340,28 @@
 							<Plus class="size-3.5 shrink-0" />{{ t('explorer.newConnectionEllipsis') }}
 						</button>
 						<template v-for="group in groupedConnections" :key="group.category?.id ?? 'uncategorized'">
-							<!-- Folds on click (and ←/→, Enter); still a drop target while folded. -->
+							<!-- Folds on click (and ←/→, Enter). Dragged (or ⌥↑/⌥↓) to sort the categories. Still a drop target for connections while folded. -->
 							<div
 								v-if="activeCategory === 'all' || activeCategory === 'favorites'"
 								data-tree-row="category"
 								:data-expanded="String(!isFolded(group.category?.id ?? null))"
 								:aria-expanded="!isFolded(group.category?.id ?? null)"
 								tabindex="-1"
-								class="mt-1 flex cursor-default items-center gap-1.5 rounded-md px-1 pt-1 pb-1 text-[11px] text-zinc-400 outline-none transition-colors hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-300 focus-visible:ring-inset"
-								:class="{ 'bg-zinc-200/70 text-zinc-700': groupSpot(group.category?.id ?? null) }"
+								:draggable="!!group.category"
+								class="relative mt-1 flex cursor-default items-center gap-1.5 rounded-md px-1 pt-1 pb-1 text-[11px] text-zinc-400 outline-none transition-colors hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-300 focus-visible:ring-inset"
+								:class="{ 'bg-zinc-200/70 text-zinc-700': groupSpot(group.category?.id ?? null), 'opacity-50': group.category && categoryOrder.dragging.value === group.category.id }"
 								@click="toggleFold(group.category?.id ?? null)"
-								@dragover="selection.overGroup($event, group.category?.id ?? null)"
-								@drop="selection.drop($event)"
+								@keydown="categoryOrder.moveByKey($event, group.category?.id ?? null)"
+								@dragstart="categoryOrder.dragStart($event, group.category?.id ?? null)"
+								@dragend="categoryOrder.dragEnd()"
+								@dragover="categoryOrder.dragOver($event, group.category?.id ?? null) || selection.overGroup($event, group.category?.id ?? null)"
+								@drop="categoryOrder.drop($event) || selection.drop($event)"
 							>
+								<span
+									v-if="categoryOrder.dropLine(group.category?.id ?? null)"
+									class="pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-zinc-400"
+									:class="categoryOrder.dropLine(group.category?.id ?? null) === 'after' ? '-bottom-px' : '-top-px'"
+								/>
 								<ChevronRight class="size-3 shrink-0 transition-transform duration-150" :class="{ 'rotate-90': !isFolded(group.category?.id ?? null) }" />
 								<CategoryDot :color="group.category?.color" />
 								<span class="min-w-0 truncate">{{ group.category?.name ?? t('explorer.uncategorized') }}</span>
