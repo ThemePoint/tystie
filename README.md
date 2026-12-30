@@ -150,20 +150,6 @@ Open points:
 - External tools (kubectl, gcloud, aws, az, pg_dump …): search paths and install hints for Windows
   and Linux.
 
-### Test databases
-
-[`dev/databases`](dev/databases/README.md) has a Docker Compose setup with sample data for every
-engine that runs locally:
-
-```sh
-cd dev/databases
-./db.sh up postgres redis   # start individual engines
-./db.sh up all              # start all lightweight engines
-./db.sh down                # stop everything
-```
-
-Then import `dev/databases/tystie-connections.json` in tystie, and all test connections are ready.
-
 ### Project layout
 
 ```
@@ -171,8 +157,20 @@ src/main/        Main process: drivers, cloud and SSH, encrypted storage, Copilo
 src/preload/     window.api via contextBridge
 src/renderer/    Vue UI
 src/shared/      IPC types, platform registry, i18n (en, de)
-dev/databases/   Docker setup with test data
 ```
 
 New platforms are added in `src/shared/platforms/` (registry) and `src/main/drivers/` (driver). New
 languages go in `src/shared/i18n/`, typed against `en.ts`.
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT License ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
+tystie by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any
+additional terms or conditions.

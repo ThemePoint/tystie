@@ -5,7 +5,7 @@
 	"private": true,
 	"description": "Desktop-Tool zum Verbinden und Bearbeiten von Datenbanken",
 	"author": "ThemePoint",
-	"license": "UNLICENSED",
+	"license": "MIT OR Apache-2.0",
 	"type": "module",
 	"main": ".vite/build/main.cjs",
 	"scripts": {
