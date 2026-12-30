@@ -16,7 +16,7 @@
 	import { onTreeKeydown } from './treeKeyboard';
 
 	// The Connections section folds like Views; a search always shows its matches.
-	const CONNECTIONS_OPEN_KEY = 'querynook.explorer.connectionsOpen';
+	const CONNECTIONS_OPEN_KEY = 'tystie.explorer.connectionsOpen';
 	const connectionsOpen = ref<boolean>(localStorage.getItem(CONNECTIONS_OPEN_KEY) !== '0');
 	watch(connectionsOpen, value => localStorage.setItem(CONNECTIONS_OPEN_KEY, value ? '1' : '0'));
 	import { useExplorer, type CategoryFilter } from '../../composables/useExplorer';

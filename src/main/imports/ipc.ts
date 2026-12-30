@@ -140,7 +140,7 @@ async function detect(): Promise<ImportSource[]> {
 	return sources;
 }
 
-const LABELS: Record<ImportSource['tool'], string> = { datagrip: 'DataGrip', dbeaver: 'DBeaver', pgadmin: 'pgAdmin', url: 'URL', querynook: 'tystie', cloud: 'Cloud' };
+const LABELS: Record<ImportSource['tool'], string> = { datagrip: 'DataGrip', dbeaver: 'DBeaver', pgadmin: 'pgAdmin', url: 'URL', tystie: 'tystie', cloud: 'Cloud' };
 
 /** A candidate as a stored connection; null when it does not make a valid one. */
 function toConnection(c: ImportCandidate, categoryId: string | null): Connection | null {

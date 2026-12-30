@@ -8,7 +8,7 @@ import { useView, type ConnectionSection, type SettingsSection, type View } from
  * branches, page) goes into sessionStorage, which lives in memory for this window only and is gone
  * when the app quits, so table names never reach the disk this way.
  */
-const KEY = 'querynook.reload';
+const KEY = 'tystie.reload';
 
 interface Snapshot {
 	accountId: string;

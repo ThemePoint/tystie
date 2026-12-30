@@ -2,8 +2,8 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 /** Whether the queue view shows its throughput chart (off until turned on; kept across restarts). */
-export const showThroughput = ref<boolean>(localStorage.getItem('querynook.queueThroughput') === '1');
-watch(showThroughput, value => localStorage.setItem('querynook.queueThroughput', value ? '1' : '0'));
+export const showThroughput = ref<boolean>(localStorage.getItem('tystie.queueThroughput') === '1');
+watch(showThroughput, value => localStorage.setItem('tystie.queueThroughput', value ? '1' : '0'));
 
 /** Times, durations and job data as the queue views show them. */
 export function useQueueFormat() {

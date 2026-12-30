@@ -73,5 +73,5 @@ export function prettyJson(value: string): string {
 }
 
 /** Row density, kept across windows and restarts (a display preference, nothing sensitive). */
-export const compact = ref<boolean>(localStorage.getItem('querynook.gridCompact') === '1');
-watch(compact, value => localStorage.setItem('querynook.gridCompact', value ? '1' : '0'));
+export const compact = ref<boolean>(localStorage.getItem('tystie.gridCompact') === '1');
+watch(compact, value => localStorage.setItem('tystie.gridCompact', value ? '1' : '0'));

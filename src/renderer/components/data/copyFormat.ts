@@ -18,8 +18,8 @@ export const COPY_FORMATS: { id: CopyFormat; label: string }[] = [
 	{ id: 'sql', label: 'SQL INSERT' },
 ];
 
-const FORMAT_KEY = 'querynook.copyFormat';
-const HEADER_KEY = 'querynook.copyHeader';
+const FORMAT_KEY = 'tystie.copyFormat';
+const HEADER_KEY = 'tystie.copyHeader';
 const saved = localStorage.getItem(FORMAT_KEY);
 
 /** Default TSV without header: what spreadsheets paste, as before. */

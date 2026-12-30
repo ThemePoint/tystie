@@ -7,7 +7,7 @@ import { CATEGORY_COLORS, type CategoryColor, type DbEngine, type Environment, t
  * the keychain, DBeaver encrypts them with a key everyone knows), except in a URL the user pastes.
  */
 
-export type ImportTool = 'datagrip' | 'dbeaver' | 'pgadmin' | 'url' | 'querynook' | 'cloud';
+export type ImportTool = 'datagrip' | 'dbeaver' | 'pgadmin' | 'url' | 'tystie' | 'cloud';
 
 // ---- Cloud: databases found through the providers' CLIs (gcloud, aws, az) ----
 
@@ -377,7 +377,7 @@ export function parseOwnExport(data: Record<string, unknown>): Omit<ImportSource
 		});
 	});
 	return {
-		tool: 'querynook',
+		tool: 'tystie',
 		candidates,
 		skipped,
 		...(isSealed(data.secrets) ? { secrets: data.secrets } : {}),

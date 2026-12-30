@@ -29,7 +29,7 @@
 	const emit = defineEmits<{ close: [] }>();
 	const { t, locale } = useI18n();
 
-	const SAMPLE_KEY = 'querynook.profileSample';
+	const SAMPLE_KEY = 'tystie.profileSample';
 	const savedSample = localStorage.getItem(SAMPLE_KEY);
 	const sample = ref<number>(savedSample !== null && PROFILE_SAMPLES.includes(Number(savedSample) as never) ? Number(savedSample) : PROFILE_DEFAULT_SAMPLE);
 	watch(sample, n => localStorage.setItem(SAMPLE_KEY, String(n)));

@@ -38,8 +38,8 @@ import { useBoards } from './useBoards';
 export type { CopilotPart };
 export type CopilotMessage = CopilotChatMessage;
 
-const OPEN_KEY = 'querynook.copilot.open';
-const WIDTH_KEY = 'querynook.panelWidth.copilot';
+const OPEN_KEY = 'tystie.copilot.open';
+const WIDTH_KEY = 'tystie.panelWidth.copilot';
 export const COPILOT_MIN_WIDTH = 320;
 const DEFAULT_WIDTH = 380;
 const CONTEXT_SQL_MAX = 8000;

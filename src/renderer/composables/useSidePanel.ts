@@ -9,7 +9,7 @@ const KEEP = 160;
  * Kept per `key` across restarts.
  */
 export function useSidePanel(key: string, container: Readonly<Ref<HTMLElement | null>>, initial: number = 420) {
-	const storageKey = `querynook.panelWidth.${key}`;
+	const storageKey = `tystie.panelWidth.${key}`;
 	const saved = Number(localStorage.getItem(storageKey));
 	const width = ref<number>(Number.isFinite(saved) && saved >= MIN ? saved : initial);
 

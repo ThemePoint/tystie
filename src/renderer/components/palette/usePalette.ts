@@ -2,7 +2,7 @@ import { ref } from 'vue';
 
 /** Whether the command palette (⌘K) is open, and what it opened last (newest first, kept across restarts). */
 const open = ref<boolean>(false);
-const RECENT_KEY = 'querynook.palette.recent';
+const RECENT_KEY = 'tystie.palette.recent';
 const RECENT_MAX = 8;
 
 function readRecent(): string[] {

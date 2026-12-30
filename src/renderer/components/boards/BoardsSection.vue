@@ -20,7 +20,7 @@
 	const { showContextMenu } = useContextMenu();
 	const { confirm } = useConfirm();
 
-	const OPEN_KEY = 'querynook.explorer.viewsOpen';
+	const OPEN_KEY = 'tystie.explorer.viewsOpen';
 	const open = ref<boolean>(localStorage.getItem(OPEN_KEY) !== '0');
 	watch(open, value => localStorage.setItem(OPEN_KEY, value ? '1' : '0'));
 

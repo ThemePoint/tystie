@@ -113,7 +113,7 @@
 	const sqlFilter = computed(() => sqlTable.value || firestoreTable.value || vectorTable.value);
 	/** A view of its own in front of the table: the table is labelled "Raw" then. */
 	const ownView = computed(() => queueTable.value || redisTable.value || documentTable.value);
-	const TEXT_FORMAT_KEY = 'querynook.textViewFormat';
+	const TEXT_FORMAT_KEY = 'tystie.textViewFormat';
 	const textFormat = ref<CopyFormat>(COPY_FORMATS.find(f => f.id === localStorage.getItem(TEXT_FORMAT_KEY))?.id ?? 'json');
 	watch(textFormat, f => localStorage.setItem(TEXT_FORMAT_KEY, f));
 	const textFormatOptions = COPY_FORMATS.map(f => ({ value: f.id, label: f.label }));
@@ -126,7 +126,7 @@
 	const details = shallowRef<TableDetails | null>(null);
 	const detailsError = ref<string>('');
 	// ---- pages: LIMIT / OFFSET; the total is counted only when asked for ----
-	const SIZE_KEY = 'querynook.pageSize';
+	const SIZE_KEY = 'tystie.pageSize';
 	/** Rows per table page until the user picks another size (consoles keep loading PAGE_ROWS at a time). */
 	const DEFAULT_PAGE_SIZE = 50;
 	const pageSize = ref<number>(Number(localStorage.getItem(SIZE_KEY)) || DEFAULT_PAGE_SIZE);
