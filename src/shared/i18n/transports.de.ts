@@ -13,6 +13,7 @@ const transportsDe: typeof transportsEn = {
 		httpsApi: '{platform} wird über seine HTTPS-API erreicht. Ein Tunnel zu einem Host ist dafür nicht vorgesehen.',
 		kafka: 'Kafka-Broker nennen dem Client ihre eigenen Adressen. Ein einzelner Tunnel reicht dafür nicht.',
 		couchbase: 'Das Couchbase-SDK verbindet sich mit jedem Knoten des Clusters einzeln. Ein einzelner Tunnel reicht dafür nicht.',
+		ftp: 'FTP öffnet für jede Übertragung eine eigene Verbindung, auf einem Port, den der Server wählt. Ein einzelner Tunnel reicht dafür nicht.',
 		cloud: 'Dieser Tunnel gilt nur für Verbindungen über Host und Port.',
 	},
 	hostHint: {

@@ -31,7 +31,7 @@ import { couchdb, meilisearch, solr, typesense } from './searchEngines';
 import { influxdb } from './influxdb';
 import { prometheus } from './prometheus';
 import { loki } from './loki';
-import { azureblob, gcs, minio, s3 } from './objectStorage';
+import { azureblob, ftp, gcs, minio, s3, sftp, webdav } from './objectStorage';
 import { timescaledb } from './timescaledb';
 import { yugabytedb } from './yugabytedb';
 import { alloydb } from './alloydb';
@@ -149,6 +149,9 @@ export const PLATFORMS = [
 	minio,
 	gcs,
 	azureblob,
+	sftp,
+	ftp,
+	webdav,
 ] as const satisfies readonly PlatformDefinition[];
 
 export type PlatformId = (typeof PLATFORMS)[number]['id'];
@@ -164,7 +167,7 @@ export const PLATFORM_GROUPS = {
 	search: ['opensearch', 'elasticsearch', 'meilisearch', 'typesense', 'solr'],
 	vector: ['qdrant', 'weaviate', 'milvus', 'chroma'],
 	timeSeries: ['influxdb', 'prometheus', 'loki', 'questdb'],
-	storage: ['s3', 'minio', 'gcs', 'azureblob'],
+	storage: ['s3', 'minio', 'gcs', 'azureblob', 'sftp', 'ftp', 'webdav'],
 } as const satisfies Record<string, readonly PlatformId[]>;
 export type PlatformGroup = keyof typeof PLATFORM_GROUPS;
 export type ServerPlatformId = Extract<(typeof PLATFORMS)[number], { kind: 'server' }>['id'];
@@ -291,8 +294,10 @@ export const isVectorDb = (id: PlatformId): boolean => dialectOf(id) === 'vector
 export const isRestConsole = (id: PlatformId): boolean => dialectOf(id) === 'opensearch' || dialectOf(id) === 'rest';
 /** InfluxDB and Prometheus: queries with a time range (see shared/timeseries), usable in Views. */
 export const isTimeSeries = (id: PlatformId): boolean => dialectOf(id) === 'influxdb' || dialectOf(id) === 'prometheus' || dialectOf(id) === 'loki';
-/** Object storage (S3, GCS, Azure Blob): buckets in the explorer, opened in the bucket browser. */
+/** Object storage (S3, GCS, Azure Blob) and file servers: buckets in the explorer, opened in the bucket browser. */
 export const isObjectStorage = (id: PlatformId): boolean => dialectOf(id) === 'storage';
+/** SFTP, FTP, WebDAV: real folders, the start folder as the one bucket, no signed links. */
+export const isFileServer = (id: PlatformId): boolean => id === 'sftp' || id === 'ftp' || id === 'webdav';
 /** RabbitMQ: queues and exchanges, worked with on their own pages. */
 export const isBroker = (id: PlatformId): boolean => dialectOf(id) === 'broker';
 /** Kafka: topics and consumer groups, worked with in the Kafka dashboard. */

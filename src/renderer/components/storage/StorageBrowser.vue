@@ -4,6 +4,7 @@
 	import { ChevronRight, Download, Folder, FolderPlus, Loader2, Archive, RefreshCw, Search, Trash2, Upload, X } from 'lucide-vue-next';
 	import type { Connection } from '../../../shared/ipc';
 	import { baseName, isImage, STORAGE_DELIMITER, type StorageObject } from '../../../shared/objectStorage';
+	import { isFileServer } from '../../../shared/platforms';
 	import { formatBytes, formatCount, formatDateTime } from '../../format';
 	import { useLayout } from '../../composables/useLayout';
 	import { useSidePanel } from '../../composables/useSidePanel';
@@ -137,7 +138,7 @@
 		const folderCount = keys.filter(k => k.endsWith(STORAGE_DELIMITER)).length;
 		const ok = await confirm({
 			title: keys.length === 1 ? t('storage.deleteOne', { name: name(keys[0]) || baseName(keys[0]) }) : t('storage.deleteMany', { n: keys.length }),
-			message: folderCount ? t('storage.deleteFolders', { n: folderCount }, folderCount) : t('storage.deleteHint'),
+			message: folderCount ? t('storage.deleteFolders', { n: folderCount }, folderCount) : t(isFileServer(props.connection.engine) ? 'storage.deleteHintFiles' : 'storage.deleteHint'),
 			confirmLabel: t('storage.delete'),
 			cancelLabel: t('storage.cancel'),
 			destructive: true,

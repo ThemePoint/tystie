@@ -22,7 +22,7 @@ export interface TlsSupport {
 }
 
 /** No SSL/TLS settings: i18n key under connectionDialog.tls.why. */
-export type TlsUnsupported = { why: 'httpsApi' | 'oracle' | 'file' };
+export type TlsUnsupported = { why: 'httpsApi' | 'oracle' | 'file' | 'ssh' };
 
 const ALL: readonly TlsMode[] = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'];
 const NO_PREFER: readonly TlsMode[] = ['disable', 'require', 'verify-ca', 'verify-full'];
@@ -111,25 +111,33 @@ const TLS: Partial<Record<PlatformId, TlsSupport>> = {
 	memgraph: { modes: NO_VERIFY_CA, default: 'off', ca: true, clientCert: false },
 	// HTTPS to the account. Off: the emulator over plain HTTP. Unchecked only on this machine (the emulator's own certificate).
 	cosmosdb: { modes: NO_VERIFY_CA, default: 'verify', ca: true, clientCert: false },
+	// Off: plain FTP. On: explicit TLS (AUTH TLS), implicit on port 990.
+	ftp: full('off'),
+	// HTTPS when the settings or port 443 say so.
+	webdav: full('auto'),
 };
 
 export function tlsSupport(engine: PlatformId): TlsSupport | TlsUnsupported {
 	const support = TLS[engine];
 	if (support) return support;
 	if (getPlatform(engine).kind === 'file') return { why: 'file' };
+	// Encrypted by SSH itself.
+	if (engine === 'sftp') return { why: 'ssh' };
 	return { why: engine === 'oracle' ? 'oracle' : 'httpsApi' };
 }
 
 export const isTlsSupported = (s: TlsSupport | TlsUnsupported): s is TlsSupport => 'modes' in s;
 
 /** No SSH tunnel: i18n key under connectionDialog.ssh.why. */
-export type SshUnsupported = 'httpsApi' | 'kafka' | 'couchbase';
+export type SshUnsupported = 'httpsApi' | 'kafka' | 'couchbase' | 'ftp';
 
 /** Why a platform can not be reached through an SSH tunnel; null: it can. */
 export function sshUnsupported(engine: PlatformId): SshUnsupported | null {
 	// Kafka and the products on its protocol (Redpanda, Event Hubs, Confluent).
 	if (getPlatform(engine).dialect === 'kafka') return 'kafka';
 	if (engine === 'couchbase') return 'couchbase';
+	// Every FTP transfer opens a data connection of its own, to a port the server picks.
+	if (engine === 'ftp') return 'ftp';
 	if (['motherduck', 'snowflake', 'bigquery', 'databricks', 'athena', 'dynamodb', 's3', 'minio', 'gcs', 'azureblob', 'sqs', 'kinesis', 'pubsub', 'servicebus', 'cosmosdb', 'firestore', 'bigtable', 'spanner'].includes(engine)) return 'httpsApi';
 	return null;
 }

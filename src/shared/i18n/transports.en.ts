@@ -11,6 +11,7 @@ const transportsEn = {
 		httpsApi: '{platform} is reached through its HTTPS API. A tunnel to one host is not meant for it.',
 		kafka: 'Kafka brokers tell the client their own addresses. A single tunnel is not enough for that.',
 		couchbase: 'The Couchbase SDK connects to every node of the cluster on its own. A single tunnel is not enough for that.',
+		ftp: 'FTP opens a connection of its own for every transfer, to a port the server picks. A single tunnel is not enough for that.',
 		cloud: 'This tunnel only applies to connections through host and port.',
 	},
 	hostHint: {

@@ -20,7 +20,9 @@ export interface TrustedHostKey {
 	fingerprint: string;
 }
 
-export interface SshTunnelOptions {
+/** An SSH login: who, where, and the key trusted for that host before. */
+export interface SshLogin {
+	/** The host as it is known (known_hosts, the trusted key, messages). */
 	host: string;
 	port: number;
 	user: string;
@@ -28,11 +30,16 @@ export interface SshTunnelOptions {
 	password?: string;
 	keyPath?: string;
 	passphrase?: string;
+	/** The key trusted for this connection before (vault). */
+	trusted?: TrustedHostKey;
+	/** Where to actually connect, when not `host`:`port` (the local end of a tunnel). */
+	dial?: { host: string; port: number };
+}
+
+export interface SshTunnelOptions extends SshLogin {
 	/** The database as seen from the jump host. */
 	target: { host: string; port: number };
 	localPort?: number;
-	/** The key trusted for this connection before (vault). */
-	trusted?: TrustedHostKey;
 }
 
 export interface TunnelEvents {
@@ -152,7 +159,7 @@ function hostKeyOrder(known: KnownKey[]): ServerHostKeyAlgorithm[] | undefined {
 
 type Verdict = { ok: true; note: string } | { ok: false; error: HostKeyError };
 
-function verifyHostKey(key: Buffer, o: SshTunnelOptions, known: KnownKey[]): Verdict {
+function verifyHostKey(key: Buffer, o: SshLogin, known: KnownKey[]): Verdict {
 	const fingerprint = fingerprintOf(key);
 	const keyType = keyTypeOf(key);
 	const where = `${o.host}:${o.port}`;
@@ -175,7 +182,7 @@ function verifyHostKey(key: Buffer, o: SshTunnelOptions, known: KnownKey[]): Ver
 // ---- connecting ----
 
 /** ssh2's errors, as a user can act on them. */
-function friendly(err: Error & { level?: string; code?: string }, o: SshTunnelOptions): Error {
+function friendly(err: Error & { level?: string; code?: string }, o: SshLogin): Error {
 	const where = `${o.host}:${o.port}`;
 	if (err.level === 'client-authentication' || /authentication methods failed/i.test(err.message)) {
 		const what = o.auth === 'password' ? 'the password' : o.auth === 'key' ? 'the key' : 'the keys in your SSH agent';
@@ -187,7 +194,7 @@ function friendly(err: Error & { level?: string; code?: string }, o: SshTunnelOp
 	return new Error(`SSH ${where}: ${err.message}`);
 }
 
-async function authOf(o: SshTunnelOptions): Promise<Partial<ConnectConfig>> {
+async function authOf(o: SshLogin): Promise<Partial<ConnectConfig>> {
 	if (o.auth === 'password') return { password: o.password ?? '', tryKeyboard: true };
 	if (o.auth === 'agent') {
 		// Windows: the OpenSSH agent service listens on a named pipe without setting SSH_AUTH_SOCK.
@@ -199,14 +206,14 @@ async function authOf(o: SshTunnelOptions): Promise<Partial<ConnectConfig>> {
 	const privateKey = await readSecretFile(o.keyPath, 'SSH key');
 	const parsed = ssh2.utils.parseKey(privateKey, o.passphrase || undefined);
 	if (parsed instanceof Error) {
-		if (!o.passphrase && /passphrase|encrypted/i.test(parsed.message)) throw new Error('The SSH key is protected by a passphrase. Enter it in the proxy settings');
+		if (!o.passphrase && /passphrase|encrypted/i.test(parsed.message)) throw new Error('The SSH key is protected by a passphrase. Enter its passphrase');
 		if (o.passphrase && /passphrase|decrypt|bad/i.test(parsed.message)) throw new Error('The SSH key could not be unlocked. Check its passphrase');
 		throw new Error(`The file ${o.keyPath} is not a private SSH key that tystie can read (${parsed.message})`);
 	}
 	return { privateKey, ...(o.passphrase ? { passphrase: o.passphrase } : {}) };
 }
 
-function connectOnce(o: SshTunnelOptions, known: KnownKey[], auth: Partial<ConnectConfig>, signal?: AbortSignal): Promise<{ client: Client; note: string }> {
+function connectOnce(o: SshLogin, known: KnownKey[], auth: Partial<ConnectConfig>, signal?: AbortSignal): Promise<{ client: Client; note: string }> {
 	return new Promise((resolve, reject) => {
 		const client = new ssh2.Client();
 		let verdict: Verdict | undefined;
@@ -230,8 +237,8 @@ function connectOnce(o: SshTunnelOptions, known: KnownKey[], auth: Partial<Conne
 		const order = hostKeyOrder(known);
 		try {
 			client.connect({
-				host: o.host,
-				port: o.port,
+				host: o.dial?.host ?? o.host,
+				port: o.dial?.port ?? o.port,
 				username: o.user,
 				readyTimeout: READY_TIMEOUT_MS,
 				keepaliveInterval: 15_000,
@@ -254,6 +261,15 @@ function listen(server: net.Server, port: number | undefined): Promise<number> {
 		server.once('error', (err: NodeJS.ErrnoException) => reject(err.code === 'EADDRINUSE' ? new Error(`Local port ${port} is already in use. Choose another one or leave it empty`) : err));
 		server.listen(port ?? 0, '127.0.0.1', () => resolve((server.address() as net.AddressInfo).port));
 	});
+}
+
+/**
+ * One SSH connection with the same checks as a tunnel (known_hosts, the trusted key, key file or agent),
+ * e.g. for SFTP. `note` says how the host key was accepted.
+ */
+export async function sshConnect(o: SshLogin, signal?: AbortSignal): Promise<{ client: Client; note: string }> {
+	const known = await knownKeys(o.host, o.port);
+	return connectOnce(o, known, await authOf(o), signal);
 }
 
 /**

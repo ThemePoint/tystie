@@ -2,15 +2,30 @@ import type { Component } from 'vue';
 import { File, FileArchive, FileCode, FileImage, FileJson, FileSpreadsheet, FileText } from 'lucide-vue-next';
 import type { Connection } from '../../../shared/ipc';
 import { baseName } from '../../../shared/objectStorage';
+import { isFileServer } from '../../../shared/platforms';
 
-/** The bucket as its store writes it: `s3://bucket`, `gs://bucket`, or the container's https URL. */
+/** The bucket as its store writes it: `s3://bucket`, `gs://bucket`, the container's https URL, or a file server's start folder. */
 export function bucketUri(connection: Connection, bucket: string): string {
+	if (isFileServer(connection.engine)) return fileServerUri(connection, bucket);
 	if (connection.engine === 'gcs') return `gs://${bucket}`;
 	if (connection.engine === 'azureblob') {
 		const host = connection.host?.trim();
 		return host && !/blob\.core\./.test(host) ? `http://${host}:${connection.port}/${connection.database}/${bucket}` : `https://${connection.database}.blob.core.windows.net/${bucket}`;
 	}
 	return `s3://${bucket}`;
+}
+
+/** `sftp://user@host/path`, `ftps://host/path`, `https://host/path`: the start folder (the bucket) on its server, as main writes it. */
+function fileServerUri(connection: Connection, path: string): string {
+	const host = (connection.host ?? '').trim();
+	const hostPart = host.includes(':') ? `[${host}]` : host;
+	const tls = !!connection.tls && connection.tls.mode !== 'disable';
+	const port = connection.port;
+	const encoded = encodeURI(path.startsWith('/') ? path : `/${path}`);
+	if (connection.engine === 'sftp') return `sftp://${encodeURIComponent(connection.user ?? '')}@${hostPart}${port && port !== 22 ? `:${port}` : ''}${encoded}`;
+	if (connection.engine === 'ftp') return `${tls ? 'ftps' : 'ftp'}://${connection.auth === 'none' || !connection.user ? '' : `${encodeURIComponent(connection.user)}@`}${hostPart}${port && port !== 21 ? `:${port}` : ''}${encoded}`;
+	const https = connection.tls ? tls : port === 443;
+	return `${https ? 'https' : 'http'}://${hostPart}${port && port !== (https ? 443 : 80) ? `:${port}` : ''}${encoded}`;
 }
 
 /** An icon per kind of file, by extension. */

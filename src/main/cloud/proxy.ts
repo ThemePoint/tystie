@@ -17,9 +17,9 @@ export interface OpenTunnel {
 	credentials?: { user?: string; password: string };
 }
 
-/** The host key the user trusted for a connection's jump host, if any. */
-export function trustedHostKey(connectionId: string): TrustedHostKey | undefined {
-	const raw = getVaultData().secrets[secretKeys.sshHostKey(connectionId)];
+/** The host key the user trusted for a connection's jump host (or, for `sftp`, its SFTP server), if any. */
+export function trustedHostKey(connectionId: string, of: 'ssh' | 'sftp' = 'ssh'): TrustedHostKey | undefined {
+	const raw = getVaultData().secrets[of === 'sftp' ? secretKeys.sftpHostKey(connectionId) : secretKeys.sshHostKey(connectionId)];
 	if (!raw) return undefined;
 	try {
 		const value = JSON.parse(raw) as TrustedHostKey;

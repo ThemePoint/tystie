@@ -2,7 +2,7 @@ import { copyToClipboard } from '../../composables/useClipboard';
 import { useI18n } from 'vue-i18n';
 import { platformText } from '../../keys';
 import { ddlAvailable, type DdlAction } from '../../../shared/ddl';
-import { dialectOf, isBroker, isKafka, isKvStore, isNats, isObjectStorage, isSqlPlatform } from '../../../shared/platforms';
+import { dialectOf, isBroker, isFileServer, isKafka, isKvStore, isNats, isObjectStorage, isSqlPlatform } from '../../../shared/platforms';
 import { isVectorEngine, vectorBrowseRequest } from '../../../shared/vectorRequests';
 import { kafkaNode } from '../../../shared/kafka';
 import { natsNode } from '../../../shared/nats';
@@ -268,7 +268,7 @@ export function useTreeMenus(connection: () => Connection, connectIfNeeded: () =
 				return run(
 					event,
 					[
-						{ id: 'open', label: t('explorer.tree.openBucket'), icon: Table2 },
+						{ id: 'open', label: t(isFileServer(c.engine) ? 'explorer.tree.openStartFolder' : 'explorer.tree.openBucket'), icon: Table2 },
 						{ type: 'separator' },
 						copyGroup([
 							{ id: 'copyName', label: t('explorer.tree.copyName'), icon: Copy },

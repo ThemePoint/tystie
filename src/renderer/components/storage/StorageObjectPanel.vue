@@ -4,6 +4,7 @@
 	import { Clock3, Copy, Download, Link, Loader2, Trash2, X } from 'lucide-vue-next';
 	import type { Connection } from '../../../shared/ipc';
 	import { baseName, type StorageDetails, type StoragePreview } from '../../../shared/objectStorage';
+	import { isFileServer } from '../../../shared/platforms';
 	import { formatBytes, formatDateTime } from '../../format';
 	import { useContextMenu } from '../../composables/useContextMenu';
 	import { showToast } from '../../composables/useToast';
@@ -105,7 +106,8 @@
 			[t('storage.size'), x.size < 1024 ? formatBytes(x.size) : `${formatBytes(x.size)} (${x.size.toLocaleString()} B)`],
 			[t('storage.contentType'), x.contentType ?? '—'],
 			[t('storage.modified'), x.modified ? formatDateTime(x.modified) : '—'],
-			[t('storage.storageClass'), x.storageClass ?? '—'],
+			// File servers have no storage classes.
+			...(x.storageClass ? [[t('storage.storageClass'), x.storageClass]] : []),
 			...(x.cacheControl ? [['Cache-Control', x.cacheControl]] : []),
 			...(x.contentEncoding ? [['Content-Encoding', x.contentEncoding]] : []),
 			...(x.etag ? [['ETag', x.etag]] : []),
@@ -145,8 +147,8 @@
 
 		<div class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
 			<button type="button" class="action" @click="emit('download', [objectKey])"><Download class="size-3.5" />{{ t('storage.download') }}</button>
-			<!-- One control: a link that lasts as long as allowed, and behind the clock a shorter one. -->
-			<span class="split">
+			<!-- One control: a link that lasts as long as allowed, and behind the clock a shorter one. File servers have no such links. -->
+			<span v-if="!isFileServer(connection.engine)" class="split">
 				<button type="button" class="split-main" :disabled="linking" :title="t('storage.linkFor', { time: t(`storage.lifetimes.${LONGEST}`) })" @click="copyLink()">
 					<Loader2 v-if="linking" class="size-3.5 animate-spin" /><Link v-else class="size-3.5" />{{ t('storage.copyLink') }}
 				</button>

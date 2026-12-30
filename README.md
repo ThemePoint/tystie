@@ -33,7 +33,7 @@
 
 ## Supported Platforms
 
-82 platforms in ten groups. Compatible products (TimescaleDB, Neon, TiDB, Valkey, ScyllaDB, QuestDB, Materialize, StarRocks, Redpanda …) use the
+85 platforms in ten groups. Compatible products (TimescaleDB, Neon, TiDB, Valkey, ScyllaDB, QuestDB, Materialize, StarRocks, Redpanda …) use the
 driver of the database they build on and get its features. Where a product adds its own (QuestDB's partitions and WAL, CrateDB's shards,
 Materialize's sources and clusters, StarRocks' loads, Vitess' shards, Redpanda's cluster health), the connection's overview shows it too.
 
@@ -48,7 +48,7 @@ Materialize's sources and clusters, StarRocks' loads, Vitess' shards, Redpanda's
 | **Search**                  | OpenSearch, Elasticsearch, Meilisearch, Typesense, Apache Solr                                                                                                                                       | Query DSL and REST consoles, search and facets, index settings, cluster overview                                                                      |
 | **Vector**                  | Qdrant, Weaviate, Milvus, Chroma (and pgvector in PostgreSQL)                                                                                                                                        | Collection browser with SQL-like filters, similarity search and REST consoles, vectors shown compactly and copied as JSON arrays, collection overview |
 | **Time series**             | InfluxDB, Prometheus, Grafana Loki, QuestDB                                                                                                                                                          | Flux, InfluxQL, SQL, PromQL and LogQL with a time range bar, charts and a log view                                                                    |
-| **Object storage**          | Amazon S3, MinIO, Google Cloud Storage, Azure Blob Storage                                                                                                                                           | Bucket and prefix browser, object preview, upload and download                                                                                        |
+| **Storage & file servers**  | Amazon S3, MinIO, Google Cloud Storage, Azure Blob Storage, SFTP, FTP/FTPS, WebDAV                                                                                                                   | Bucket, prefix and folder browser, file preview, upload and download                                                                                  |
 
 ## Highlights
 

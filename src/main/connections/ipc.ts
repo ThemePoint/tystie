@@ -295,15 +295,18 @@ export function registerConnectionsIpc(): void {
 		return result.canceled ? null : (result.filePaths[0] ?? null);
 	});
 
-	// Only the key the last connect attempt showed can be trusted, and only for the jump host it came from.
+	// Only the key the last connect attempt showed can be trusted, and only for the host it came from:
+	// the jump host, or the SFTP server of an SFTP connection.
 	ipcMain.handle(IPC.CONNECTION_TRUST_HOST_KEY, (_e, id: unknown, fingerprint: unknown): void => {
 		const question = typeof id === 'string' ? sessions.hostKeyQuestion(id) : undefined;
 		const connection = getVaultData().connections.find(c => c.id === id);
 		const proxy = connection?.proxy?.kind === 'ssh' ? connection.proxy : undefined;
-		if (!question || !proxy || question.fingerprint !== fingerprint || question.host !== proxy.host || question.port !== proxy.port) throw new Error('This host key is no longer the one asked about. Connect again');
+		const of = (host: string | undefined, port: number | undefined): boolean => !!question && question.host === host && question.port === port;
+		const slot = proxy && of(proxy.host, proxy.port) ? secretKeys.sshHostKey(id as string) : connection?.engine === 'sftp' && of(connection.host?.trim(), connection.port ?? 22) ? secretKeys.sftpHostKey(id as string) : null;
+		if (!question || !slot || question.fingerprint !== fingerprint) throw new Error('This host key is no longer the one asked about. Connect again');
 		const key = question.fingerprint;
 		updateVaultData(d => {
-			d.secrets[secretKeys.sshHostKey(id as string)] = JSON.stringify({ host: question.host, port: question.port, fingerprint: key });
+			d.secrets[slot] = JSON.stringify({ host: question.host, port: question.port, fingerprint: key });
 		});
 		sessions.forgetHostKeyQuestion(id as string);
 		connectionLog(id as string).info(`SSH host key ${key} of ${question.host}:${question.port} is trusted for this connection now`);

@@ -48,7 +48,7 @@ import { milvusDriver } from './vector/milvus';
 import { chromaDriver } from './vector/chroma';
 import { spannerDriver } from './spanner';
 import { bigtableDriver } from './bigtable';
-import { azureBlobDriver, gcsDriver, minioDriver, s3Driver } from '../objectStorage/driver';
+import { azureBlobDriver, ftpDriver, gcsDriver, minioDriver, s3Driver, sftpDriver, webdavDriver } from '../objectStorage/driver';
 
 /** One driver per platform in shared/platforms; a new platform fails to type-check until it has one. */
 export const DRIVERS: Record<PlatformId, Driver> = {
@@ -135,6 +135,9 @@ export const DRIVERS: Record<PlatformId, Driver> = {
 	minio: minioDriver,
 	gcs: gcsDriver,
 	azureblob: azureBlobDriver,
+	sftp: sftpDriver,
+	ftp: ftpDriver,
+	webdav: webdavDriver,
 };
 
 export type { Driver, DriverSession, Endpoint } from './types';

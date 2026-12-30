@@ -43,6 +43,8 @@ export const secretKeys = {
 	sshPassword: (connectionId: string): string => `connection:${connectionId}:sshPassword`,
 	sshPassphrase: (connectionId: string): string => `connection:${connectionId}:sshPassphrase`,
 	sshHostKey: (connectionId: string): string => `connection:${connectionId}:sshHostKey`,
+	/** The SFTP server's host key trusted for an SFTP connection (JSON, like sshHostKey). */
+	sftpHostKey: (connectionId: string): string => `connection:${connectionId}:sftpHostKey`,
 	/** SOCKS5 or HTTP proxy password. */
 	proxyPassword: (connectionId: string): string => `connection:${connectionId}:proxyPassword`,
 	/** Password of the SSL/TLS client key. */
