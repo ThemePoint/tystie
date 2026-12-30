@@ -1,0 +1,24 @@
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+      open-pull-requests-limit: 10
+      groups:
+          # One pull request per family instead of one per package.
+          aws-sdk:
+              patterns: ['@aws-sdk/*']
+          azure:
+              patterns: ['@azure/*']
+          google-cloud:
+              patterns: ['@google-cloud/*']
+          electron-forge:
+              patterns: ['@electron-forge/*']
+          minor-and-patch:
+              update-types: [minor, patch]
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
