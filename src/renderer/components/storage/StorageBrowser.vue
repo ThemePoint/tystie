@@ -1,5 +1,5 @@
 <script setup lang="ts">
-	import { computed, onMounted, ref, watch } from 'vue';
+	import { computed, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { ChevronRight, Download, Folder, FolderPlus, Loader2, Archive, RefreshCw, Search, Trash2, Upload, X } from 'lucide-vue-next';
 	import type { Connection } from '../../../shared/ipc';
@@ -44,7 +44,7 @@
 	const folders = ref<string[]>([]);
 	const objects = ref<StorageObject[]>([]);
 	const next = ref<string | null>(null);
-	const loading = ref<boolean>(false);
+	const loading = ref<boolean>(true);
 	const error = ref<string>('');
 	const search = ref<string>('');
 	let generation = 0;
@@ -69,7 +69,16 @@
 			if (mine === generation) loading.value = false;
 		}
 	}
-	onMounted(() => void load());
+	// Only once the connection is up (a restored tab is shown before it is), and again after a reconnect.
+	const { statusOf } = useExplorer();
+	const connected = computed(() => statusOf(props.connection.id) === 'connected');
+	watch(
+		connected,
+		live => {
+			if (live) void load();
+		},
+		{ immediate: true },
+	);
 	watch(
 		() => props.bucket,
 		() => go(''),

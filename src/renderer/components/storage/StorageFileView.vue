@@ -9,6 +9,7 @@
 	import { showToast } from '../../composables/useToast';
 	import { cleanError } from '../query/useStatementRunner';
 	import UiCodeView from '../ui/UiCodeView.vue';
+	import { useExplorer } from '../../composables/useExplorer';
 	import { fileIcon } from './storageFormat';
 	import { isMediaView, languageOf, viewOf, type FileView } from './fileKinds';
 	import ImageViewer from './viewers/ImageViewer.vue';
@@ -86,7 +87,16 @@
 			if (key === props.objectKey) loading.value = false;
 		}
 	}
-	watch(() => [props.connection.id, props.bucket, props.objectKey], load, { immediate: true });
+	// Only once the connection is up (a restored tab is shown before it is), and again after a reconnect.
+	const { statusOf } = useExplorer();
+	const connected = computed(() => statusOf(props.connection.id) === 'connected');
+	watch(
+		() => [connected.value, props.connection.id, props.bucket, props.objectKey],
+		() => {
+			if (connected.value) void load();
+		},
+		{ immediate: true },
+	);
 
 	// The SVG's text is only loaded when its source is asked for.
 	watch(source, on => {
