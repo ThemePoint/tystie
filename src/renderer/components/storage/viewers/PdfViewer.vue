@@ -2,7 +2,8 @@
 	import './viewer.css';
 	import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
-	import { ChevronLeft, ChevronRight, Loader2, Minus, Plus } from 'lucide-vue-next';
+	import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-vue-next';
+	import ZoomControl from './ZoomControl.vue';
 	import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 	import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -152,10 +153,7 @@
 			<span class="px-1 text-[11px] whitespace-nowrap text-zinc-500 tabular-nums">{{ t('storage.view.page', { page: current, pages: sizes.length || '…' }) }}</span>
 			<button type="button" class="fv-tool-icon" :disabled="current >= sizes.length" :title="t('storage.view.nextPage')" :aria-label="t('storage.view.nextPage')" @click="goTo(current + 1)"><ChevronRight class="size-3.5" /></button>
 			<span class="ml-auto" />
-			<button type="button" class="fv-tool" :class="{ on: zoom === null }" :title="t('storage.view.fitWidth')" @click="zoom = null">{{ t('storage.view.fit') }}</button>
-			<button type="button" class="fv-tool-icon" :title="t('storage.view.zoomOut')" :aria-label="t('storage.view.zoomOut')" @click="step(-1)"><Minus class="size-3.5" /></button>
-			<span class="w-12 text-center font-mono text-[11px] text-zinc-500 tabular-nums">{{ Math.round(scale * 100) }} %</span>
-			<button type="button" class="fv-tool-icon" :title="t('storage.view.zoomIn')" :aria-label="t('storage.view.zoomIn')" @click="step(1)"><Plus class="size-3.5" /></button>
+			<ZoomControl v-model:zoom="zoom" :scale="scale" :min="0.25" :max="4" :fit-label="t('storage.view.fit')" @step="step" />
 		</div>
 		<div ref="host" class="relative min-h-0 flex-1 overflow-auto bg-zinc-100" @wheel="wheel" @scroll.passive="track">
 			<p v-if="error" class="m-4 rounded-md bg-danger-soft px-3 py-2 font-mono text-xs text-danger" data-selectable>{{ error }}</p>

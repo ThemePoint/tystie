@@ -2,7 +2,7 @@
 	import './viewer.css';
 	import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 	import { useI18n } from 'vue-i18n';
-	import { Minus, Plus } from 'lucide-vue-next';
+	import ZoomControl from './ZoomControl.vue';
 
 	/**
 	 * An image, fitted into the tab or zoomed: buttons, ⌘/Ctrl + scroll wheel or pinch, a double click
@@ -29,7 +29,6 @@
 		return Math.max(0.01, Math.min(1, (box.value.width - 48) / natural.value.width, (box.value.height - 48) / natural.value.height));
 	}
 	const scale = computed(() => zoom.value ?? fitScale());
-	const percent = computed(() => `${Math.round(scale.value * 100)} %`);
 
 	function step(direction: 1 | -1): void {
 		const now = zoom.value ?? fitScale();
@@ -55,12 +54,7 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<div class="fv-toolbar">
-			<button type="button" class="fv-tool" :class="{ on: zoom === null }" @click="zoom = null">{{ t('storage.view.fit') }}</button>
-			<button type="button" class="fv-tool" :class="{ on: zoom === 1 }" @click="zoom = 1">100 %</button>
-			<span class="mx-1 h-4 w-px bg-zinc-200" />
-			<button type="button" class="fv-tool-icon" :title="t('storage.view.zoomOut')" :aria-label="t('storage.view.zoomOut')" @click="step(-1)"><Minus class="size-3.5" /></button>
-			<span class="w-12 text-center font-mono text-[11px] text-zinc-500 tabular-nums">{{ percent }}</span>
-			<button type="button" class="fv-tool-icon" :title="t('storage.view.zoomIn')" :aria-label="t('storage.view.zoomIn')" @click="step(1)"><Plus class="size-3.5" /></button>
+			<ZoomControl v-model:zoom="zoom" :scale="scale" :min="0.05" :max="16" :fit-label="t('storage.view.fit')" @step="step" />
 		</div>
 		<div ref="host" class="checker min-h-0 flex-1 overflow-auto" @wheel="wheel">
 			<p v-if="failed" class="p-6 text-xs text-zinc-500">{{ t('storage.view.cannotShow') }}</p>

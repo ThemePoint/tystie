@@ -1920,9 +1920,10 @@ const de: typeof en = {
 		},
 		view: {
 			fit: 'Einpassen',
-			fitWidth: 'Breite einpassen',
 			zoomIn: 'Vergrößern',
 			zoomOut: 'Verkleinern',
+			zoomLevel: 'Zoom in Prozent',
+			zoomPresets: 'Größe wählen',
 			page: '{page} / {pages}',
 			previousPage: 'Vorherige Seite',
 			nextPage: 'Nächste Seite',

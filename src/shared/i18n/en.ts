@@ -1920,9 +1920,10 @@ const en = {
 		},
 		view: {
 			fit: 'Fit',
-			fitWidth: 'Fit width',
 			zoomIn: 'Zoom in',
 			zoomOut: 'Zoom out',
+			zoomLevel: 'Zoom in percent',
+			zoomPresets: 'Choose a size',
 			page: '{page} / {pages}',
 			previousPage: 'Previous page',
 			nextPage: 'Next page',
